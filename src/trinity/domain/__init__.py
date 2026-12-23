@@ -1,0 +1,68 @@
+"""Domain layer: typed models, evidence ledger, and reproducible trace records."""
+
+from trinity.domain._utils import canonical_json, canonical_sha256, ensure_utc, utc_now
+from trinity.domain.ledger import (
+    DuplicateEvidenceError,
+    EvidenceIntegrityError,
+    EvidenceLedger,
+    LedgerError,
+    MissingEvidenceError,
+)
+from trinity.domain.models import (
+    DiagnosisStatus,
+    Evidence,
+    Hypothesis,
+    HypothesisStatus,
+    IncidentReport,
+    IncidentSignal,
+    InvestigationStep,
+    Provenance,
+    RootCauseDiagnosis,
+    SeverityLevel,
+    SourceKind,
+    SourceReference,
+    StepStatus,
+    TrustLevel,
+    UncertaintyAssessment,
+)
+from trinity.domain.trace import (
+    InvestigationTrace,
+    ReproducibilityMetadata,
+    ToolInvocationRecord,
+    TraceEvent,
+    TraceEventKind,
+    TraceRecorder,
+)
+
+__all__ = [
+    "DiagnosisStatus",
+    "DuplicateEvidenceError",
+    "Evidence",
+    "EvidenceIntegrityError",
+    "EvidenceLedger",
+    "Hypothesis",
+    "HypothesisStatus",
+    "IncidentReport",
+    "IncidentSignal",
+    "InvestigationStep",
+    "InvestigationTrace",
+    "LedgerError",
+    "MissingEvidenceError",
+    "Provenance",
+    "ReproducibilityMetadata",
+    "RootCauseDiagnosis",
+    "SeverityLevel",
+    "SourceKind",
+    "SourceReference",
+    "StepStatus",
+    "ToolInvocationRecord",
+    "TraceEvent",
+    "TraceEventKind",
+    "TraceRecorder",
+    "TrustLevel",
+    "UncertaintyAssessment",
+    "canonical_json",
+    "canonical_sha256",
+    "ensure_utc",
+    "utc_now",
+]
