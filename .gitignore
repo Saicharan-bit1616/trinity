@@ -33,6 +33,7 @@ htmlcov/
 artifacts/
 traces/
 *.log
+!demo/incident_bundles/**/*.log
 
 # Node (for future UI)
 node_modules/

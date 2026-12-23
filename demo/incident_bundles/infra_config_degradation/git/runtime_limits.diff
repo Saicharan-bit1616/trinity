@@ -1,0 +1,7 @@
+commit 7f8e9d0c1b2a34567890abcdef1234567890abcd
+Date: 2026-11-15T19:00:00Z
+diff --git a/deploy/worker.yaml b/deploy/worker.yaml
+- memory_limit: 4Gi
++ memory_limit: 512Mi
+- max_connections: 100
++ max_connections: 10

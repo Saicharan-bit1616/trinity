@@ -1,0 +1,4 @@
+2026-11-14T16:15:02Z WARN service=carrier_tracking_sync HTTP 429 Too Many Requests; Retry-After: 60
+2026-11-14T16:15:15Z ERROR service=carrier_tracking_sync rate limit quota exceeded on external api
+2026-11-14T16:16:00Z ERROR service=carrier_tracking_sync circuit breaker open; HTTP 503 upstream unavailable
+2026-11-14T16:16:02Z INFO service=carrier_tracking_sync auth_errors=0 401_count=0 403_count=0 oom_kills=0 schema_validation_errors=0

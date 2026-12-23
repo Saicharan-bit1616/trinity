@@ -1,0 +1,21 @@
+{
+  "signal_id": "sig-syn-005",
+  "title": "Elevated checkout delays in carrier_tracking_sync",
+  "summary": "SYNTHETIC: outbound sync latency jumped and queued updates grew.",
+  "severity": "high",
+  "incident_class": "unknown",
+  "detected_at": "2026-11-14T16:30:00Z",
+  "received_at": "2026-11-14T16:30:06Z",
+  "affected_components": [
+    "carrier_tracking_sync"
+  ],
+  "source": {
+    "source_kind": "alert",
+    "source_name": "synthetic-alert-router",
+    "location": "alert://synthetic/sig-syn-005"
+  },
+  "tags": [
+    "synthetic",
+    "api"
+  ]
+}

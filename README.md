@@ -4,70 +4,110 @@
 
 Developed for the **Shaastra 2027 IITM FedEx SMART Center Hackathon**.
 
-> **Status: Foundation + Portable Incident Bundle Reader (`v0.2.0`)**  
-> Includes typed domain contracts, append-only evidence ledger, reproducible trace models, secret-redaction utilities, abstract read-only connector interfaces, and the read-only `FilesystemIncidentBundleConnector`.  
-> **Not built yet:** React frontend, LangGraph orchestration workflow, LLM integration, live integrations, and Level 2 remediation.
+> **Status: Investigation Engine (`v0.3.0`)**
+>
+> **Implemented:** Typed domain contracts, append-only sealed evidence ledger, reproducible forensic traces, secret-redaction utilities, strictly read-only connector contracts, secure filesystem incident bundle reader, deterministic end-to-end investigation engine (detection, adaptive planning, competing hypotheses, causal timeline & blast radius, counterfactual verification, forensic replay), 7 synthetic demo bundles, and the `trinity` CLI.
+>
+> **Not implemented yet:** React frontend, LLM/Gemini reasoning layer, LangGraph orchestration, live production integrations (Prometheus/Loki/GitHub/Cloud APIs), and Level 2 remediation.
 
 ---
 
-## Core Engineering Principles
-
-1. **Strictly read-only:** Investigation interfaces enforce `read_only=True` at both the Pydantic model level and subclass-definition time (`ReadOnlyConnector.__init_subclass__`). No shell execution or mutating tools are exposed.
-2. **Evidence-backed findings:** Every finding, supported/refuted hypothesis, and confirmed/probable diagnosis must cite valid evidence IDs present in the report and ledger.
-3. **No fabricated evidence:** Referential integrity validators on `IncidentReport` and hash verification on `EvidenceLedger` reject dangling or tampered evidence references.
-4. **Competing hypotheses:** `Hypothesis` models explicitly track `competing_with`, supporting, refuting, and inconclusive evidence IDs.
-5. **Unknown incident classes:** `IncidentSignal.incident_class` and `Hypothesis.category` default to `"unknown"` without hardcoding incident IDs or expected answers.
-6. **Untrusted input isolation:** External records default to `TrustLevel.UNTRUSTED`, with helper utilities (`sanitize_untrusted_text`, `wrap_untrusted_data`) to frame logs and source data strictly as data, never instructions.
-7. **Secret redaction:** `SecretRedactor` masks common credentials, tokens, PEM private keys, DSN passwords, and sensitive mapping keys before storage in the ledger or traces.
-8. **Honest uncertainty:** `RootCauseDiagnosis` allows `INCONCLUSIVE` and `INSUFFICIENT_EVIDENCE` outcomes and records `UncertaintyAssessment` data gaps, assumptions, and limitations.
-9. **Reproducible traces:** `InvestigationTrace` and `TraceRecorder` maintain ordered, redacted steps, tool invocations, events, reproducibility metadata, and deterministic SHA-256 digests.
-
----
-
-## Project Structure
+## Core Architecture
 
 ```text
 trinity/
-├── pyproject.toml                  # Python 3.12 package & tooling configuration
-├── .env.example                    # Safe environment variable placeholders
-├── .gitignore
-├── README.md
-├── src/
-│   └── trinity/
-│       ├── __init__.py             # Top-level exports and __version__
-│       ├── domain/
-│       │   ├── _utils.py           # UTC timestamp validation & canonical SHA-256 helpers
-│       │   ├── models.py           # IncidentSignal, Evidence, Hypothesis, InvestigationStep,
-│       │   │                       # RootCauseDiagnosis, IncidentReport, Provenance, etc.
-│       │   ├── ledger.py           # Append-only EvidenceLedger with redaction & integrity checks
-│       │   └── trace.py            # InvestigationTrace, TraceEvent, ToolInvocationRecord, TraceRecorder
-│       ├── security/
-│       │   └── redaction.py        # SecretRedactor, patterns, untrusted-data framing helpers
-│       ├── connectors/
-│       │   ├── base.py             # Abstract ReadOnlyConnector interface & models
-│       │   └── bundle.py           # Abstract IncidentBundleConnector interface & manifest models
-│       └── infrastructure/
-│           ├── __init__.py         # Exports concrete read-only adapters
-│           └── filesystem_bundle.py # Read-only FilesystemIncidentBundleConnector
-└── tests/
-    ├── test_models.py
-    ├── test_ledger.py
-    ├── test_trace.py
-    ├── test_redaction.py
-    ├── test_connectors.py
-    ├── test_security_audit.py
-    └── test_filesystem_bundle.py
+├── pyproject.toml                       # Python 3.12 package, CLI entry point, tooling config
+├── .env.example                         # Safe environment variable placeholders
+├── demo/
+│   ├── generate_bundles.py              # Standalone synthetic fixture generator (separate from engine)
+│   └── incident_bundles/                # 7 clearly labeled synthetic portable bundles
+├── src/trinity/
+│   ├── __init__.py                      # Public package exports (__version__ = "0.3.0")
+│   ├── cli.py                           # `trinity investigate` CLI entry point
+│   ├── domain/
+│   │   ├── _utils.py                    # UTC validation & canonical JSON SHA-256 hashing
+│   │   ├── models.py                    # IncidentSignal, Evidence, Hypothesis, InvestigationStep,
+│   │   │                                # RootCauseDiagnosis, IncidentReport, Provenance
+│   │   ├── ledger.py                    # Append-only, redacted, entry-sealed EvidenceLedger
+│   │   ├── trace.py                     # InvestigationTrace, TraceEvent, ToolInvocationRecord, TraceRecorder
+│   │   └── analysis.py                  # Detection, budget, action, timeline, blast-radius, counterfactual,
+│   │                                    # replay, and InvestigationOutcome models
+│   ├── security/
+│   │   └── redaction.py                 # SecretRedactor & untrusted-data framing utilities
+│   ├── connectors/
+│   │   ├── base.py                      # Abstract strictly read-only ReadOnlyConnector interface
+│   │   └── bundle.py                    # Abstract IncidentBundleConnector & BundleManifest models
+│   ├── infrastructure/
+│   │   └── filesystem_bundle.py         # Concrete read-only FilesystemIncidentBundleConnector
+│   └── engine/
+│       ├── signals.py                   # Generic evidence feature extractor (no scenario hardcoding)
+│       ├── detector.py                  # Abnormal incident / false-alarm / insufficient-evidence detector
+│       ├── hypotheses.py                # Competing hypothesis generation & transparent scoring
+│       ├── planner.py                   # Adaptive info-gain/cost planner with hard budgets
+│       ├── timeline.py                  # Causal timeline ordering & blast-radius assessment
+│       ├── verification.py              # Counterfactual verification & falsification criteria
+│       ├── replay.py                    # ForensicReplayer trace verification & reconstruction
+│       ├── reporting.py                 # JSON and Markdown report formatters
+│       └── runner.py                    # Integrated InvestigationEngine workflow
+└── tests/                               # Unit, security-regression, integration, and E2E tests
 ```
 
 ---
 
-## Portable Incident Bundle Format (`v0.2.0`)
+## Investigation Workflow
+
+1. **Load & validate bundle (read-only):** `FilesystemIncidentBundleConnector` validates `manifest.json` (RFC 8259 strict JSON), rejects traversal/absolute/Windows/UNC/dot/control-char paths, blocks escaping symlinks, enforces `BundleLimits`, and verifies artifact `size_bytes` and SHA-256 checksums before returning bytes.
+2. **Untrusted ingestion & redaction:** All signals and artifacts are forced to `TrustLevel.UNTRUSTED`, stripped of control/bidi spoofing characters, redacted via `SecretRedactor`, and recorded in the append-only, sealed `EvidenceLedger`.
+3. **Incident detection:** `IncidentDetector` classifies `confirmed_incident`, `possible_anomaly`, `no_incident_detected` (false alarm), or `insufficient_evidence` from observed features.
+4. **Adaptive evidence-gathering loop:** `AdaptivePlanner` prioritizes the next highest information-gain/cost read-only artifact action based on unseen source categories and unresolved hypothesis gaps. It stops cleanly on `sufficient_evidence`, `no_incident_detected`, `no_more_actions`, `information_saturated`, or budget exhaustion (`max_steps`, `max_tool_calls`, `max_seconds`).
+5. **Competing hypotheses:** `HypothesisEngine` maintains competing hypotheses across active failure domains (plus `unknown`), tracking strictly disjoint `supporting_evidence_ids`, `refuting_evidence_ids`, and `inconclusive_evidence_ids`.
+6. **Counterfactual verification:** `CounterfactualVerifier` checks temporal precedence, contradictions, alternative-explanation margin, and multi-source corroboration (penalizing correlation-only or single-source claims) and emits explicit falsification criteria.
+7. **Causal timeline & blast radius:** `TimelineBuilder` separates observed facts (`is_observed_fact=True`) from inferred causal links (`inferred=True`) and distinguishes directly affected, observed downstream, and potentially exposed components.
+8. **Forensic replay:** `InvestigationEngine` records every step, selection rationale, tool invocation, hypothesis transition, termination reason, and resource usage in `InvestigationTrace`, and computes a canonical SHA-256 `reproducibility_digest`. `ForensicReplayer` independently verifies and reconstructs runs from recorded traces.
+
+---
+
+## Evidence & Confidence Methodology
+
+- **No fabricated or dangling references:** `IncidentReport` enforces referential integrity across all cited evidence and hypothesis IDs; `EvidenceLedger` verifies content hashes and full-entry canonical seals.
+- **Deterministic confidence bounds:** Hypotheses start from a conservative prior (`0.20`), gain bounded bonuses for independent source diversity, signal strength, and change-before-symptom precedence, and incur penalties for contradictions, missing discriminating sources, correlation-only changes, and failed counterfactual checks. Scores are capped in `[0.05, 0.92]`.
+- **Honest diagnosis statuses:**
+  - `confirmed_likely`: confidence `>= 0.72`, margin `>= 0.18`, non-empty supporting evidence, no failed counterfactual checks.
+  - `probable`: confidence `>= 0.50`, margin `>= 0.10`, non-empty supporting evidence, no fatal contradictions.
+  - `inconclusive`: competing explanations remain too close or verification failed.
+  - `insufficient_evidence`: sparse telemetry, unknown domain, or confirmed false alarm (`no_incident_detected`).
+
+---
+
+## Synthetic Demo Scenarios
+
+Generated independently by `demo/generate_bundles.py` (all data is **synthetic**; no bundle contains precomputed root-cause diagnoses):
+
+| Bundle | Failure Class |
+| --- | --- |
+| `demo/incident_bundles/data_pipeline_failure` | Missing upstream partition & retry exhaustion in ETL DAG (also includes prompt-injection text in logs) |
+| `demo/incident_bundles/schema_contract_mismatch` | Producer contract change renaming/retyping a required column |
+| `demo/incident_bundles/sql_transformation_defect` | SQL join fanout causing duplicate keys & row-count inflation |
+| `demo/incident_bundles/auth_permission_failure` | IAM scope removal causing HTTP 403 denials (includes synthetic secrets to verify redaction) |
+| `demo/incident_bundles/api_dependency_rate_limit` | External API throttling (`HTTP 429`) & upstream circuit breaker open |
+| `demo/incident_bundles/infra_config_degradation` | Config limit reduction causing `OOMKilled` and connection pool exhaustion |
+| `demo/incident_bundles/ambiguous_insufficient_evidence` | Sparse, incomplete telemetry expected to return `insufficient_evidence` |
+
+Regenerate synthetic bundles:
+
+```bash
+.venv/bin/python demo/generate_bundles.py
+```
+
+---
+
+## Portable Incident Bundle Format
 
 ```text
 <bundle_root>/
 ├── manifest.json          # Required RFC 8259 JSON matching BundleManifest
 ├── signal.json            # Optional IncidentSignal JSON (or declared with kind="signal")
-├── logs/                  # Arbitrary safe relative subdirectories and files
+├── logs/
 ├── metrics/
 ├── metadata/
 ├── config/
@@ -75,97 +115,65 @@ trinity/
 └── git/
 ```
 
-### Manifest Requirements
-- Strict RFC 8259 JSON object validated against `BundleManifest` (`extra="forbid"`).
-- Every artifact entry specifies `artifact_id`, `relative_path`, `kind`, `media_type`, `size_bytes`, and (by default, `require_checksums=True`) a 64-character lowercase SHA-256 hex digest `sha256` of the raw file bytes.
-- Duplicate `artifact_id` values and duplicate normalized `relative_path` values are rejected.
-
-### Security & Symlink Policy
-- **Path containment:** Relative paths are rejected if they contain `..`, leading `/` or `\`, Windows drive prefixes (`C:...`), UNC paths (`\\server\...`), dot paths (`./`, `.`), whitespace-only values, or ASCII control characters.
-- **Symlinks:** Symlinks resolving **outside** the canonical bundle root (including dangling symlinks escaping the root) are rejected with `BundlePathEscapeError`. Symlinks resolving to a regular file **inside** the canonical bundle root are allowed, recorded in `metadata["accessed_via_symlink"]` and `metadata["resolved_relative_path"]`, and verified against declared `size_bytes` and `sha256`.
-- **Integrity & bounds:** Files are opened read-only with `O_RDONLY | O_NOFOLLOW`, verified as regular files via `fstat`, streamed up to configurable `BundleLimits` (`max_manifest_bytes`, `max_file_bytes`, `max_total_bytes`, `max_artifacts`), and checked against `artifact.sha256` using constant-time comparison before returning content.
-- **Untrusted input & redaction:** All returned records and signals are forced to `TrustLevel.UNTRUSTED` (regardless of manifest claims), stripped of control/bidi spoofing characters, and redacted via `SecretRedactor`. Manifest descriptions, logs, diffs, and ticket text are never treated as instructions.
-
-### Usage
-
-```python
-from trinity.connectors import ConnectorQuery
-from trinity.domain import EvidenceLedger
-from trinity.infrastructure import BundleLimits, FilesystemIncidentBundleConnector
-
-connector = FilesystemIncidentBundleConnector(
-    "/path/to/incident-bundle",
-    limits=BundleLimits(
-        max_manifest_bytes=1024 * 1024,
-        max_file_bytes=10 * 1024 * 1024,
-        max_total_bytes=100 * 1024 * 1024,
-        max_artifacts=1000,
-    ),
-)
-
-manifest = connector.load_manifest()
-signal = connector.read_signal()
-
-ledger = EvidenceLedger()
-evidence = connector.collect_evidence(
-    ConnectorQuery(filters={"kind": "logs"}),
-    ledger,
-)
-```
+Symlinks escaping the canonical bundle root are rejected (`BundlePathEscapeError`). Symlinks resolving to a regular file inside the canonical bundle root are permitted, recorded in `metadata["accessed_via_symlink"]` / `metadata["resolved_relative_path"]`, and verified against declared `size_bytes` and `sha256`.
 
 ---
 
-## Requirements
+## Installation & CLI Usage
 
-- Python `3.12+`
-- Virtual environment at `.venv/`
-
-### Dependencies
-
-- **Runtime:** `pydantic>=2.7,<3.0`
-- **Development (`[dev]`):** `pytest>=8.0`, `ruff>=0.6`, `mypy>=1.11`
-
----
-
-## Setup & Verification Commands
-
-Install the package in editable mode with development dependencies:
+Install in editable mode with dev dependencies:
 
 ```bash
 .venv/bin/pip install -e ".[dev]"
 ```
 
-Verify imports:
+Run an investigation (prints Markdown report and saves redacted trace under `./traces/`):
 
 ```bash
-.venv/bin/python -c "import trinity; print(trinity.__version__, sorted(trinity.__all__))"
+.venv/bin/trinity investigate demo/incident_bundles/auth_permission_failure
 ```
 
-Run unit tests:
+Write machine-readable JSON, Markdown report, and redacted forensic trace to a chosen directory (outside the bundle):
+
+```bash
+.venv/bin/trinity investigate demo/incident_bundles/sql_transformation_defect \
+  --format json \
+  --output-dir ./artifacts/sql-run
+```
+
+Enforce tighter budgets:
+
+```bash
+.venv/bin/trinity investigate demo/incident_bundles/data_pipeline_failure \
+  --max-steps 4 \
+  --max-tool-calls 5 \
+  --max-seconds 5.0
+```
+
+CLI exit codes:
+- `0`: Completed with `confirmed_likely`, `probable`, or `no_incident_detected`.
+- `2`: Completed honestly with `inconclusive` or `insufficient_evidence`.
+- `1`: Bundle validation, integrity, replay, or runtime error.
+
+---
+
+## Verification Commands
 
 ```bash
 .venv/bin/pytest -q
-```
-
-Run lint checks:
-
-```bash
 .venv/bin/ruff check src tests
-```
-
-Run strict type checks:
-
-```bash
 .venv/bin/mypy src tests
 ```
 
 ---
 
-## Architecture Boundaries
+## Known Limitations
 
-| Package | Responsibility |
-| --- | --- |
-| `trinity.domain` | Pure Pydantic v2 domain models, evidence ledger, trace records, and canonical hashing |
-| `trinity.security` | Secret redaction and untrusted-data sanitization/framing utilities |
-| `trinity.connectors` | Abstract strictly read-only data-source and incident-bundle contracts |
-| `trinity.infrastructure` | Concrete read-only adapters (`FilesystemIncidentBundleConnector`) |
+- **Deterministic heuristic engine (no LLM yet):** Signal extraction and hypothesis scoring rely on structured parsing, metric thresholds, and domain-pattern evidence extractors. Novel phrasing or deeply obfuscated multi-hop defects without recognizable indicators fall back honestly to `unknown` / `insufficient_evidence`.
+- **Single-node local bundle input only:** Live connectors (Prometheus, Loki, GitHub, cloud APIs) are not implemented yet.
+- **No cryptographic prompt-injection guarantee:** Delimiter framing in `wrap_untrusted_data` is defense-in-depth only; security relies on zero shell/write tool access and deterministic execution.
+- **Secret redaction is not complete PII protection:** Pattern- and key-based masking cannot catch arbitrary custom formats, encoded/split secrets, or general PII.
+- **Non-UTF-8 binary artifacts rejected:** Artifacts must be valid UTF-8 text/JSON.
+- **TOCTOU window on intermediate symlink swaps:** `O_NOFOLLOW` protects the final opened file; full race-free traversal requires OS-level `openat` + `RESOLVE_BENEATH` on Linux.
+- **In-memory ledger seals only:** Tamper detection protects against in-process mutation and replayed snapshot tampering, not external signing or WORM storage.
+- **No dependency lockfile yet:** `pyproject.toml` bounds `pydantic>=2.7,<3.0`.

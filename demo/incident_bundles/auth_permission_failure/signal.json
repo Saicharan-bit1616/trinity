@@ -1,0 +1,21 @@
+{
+  "signal_id": "sig-syn-004",
+  "title": "Export job denied access in shipment_archive_writer",
+  "summary": "SYNTHETIC: sudden spike of rejected requests against object storage.",
+  "severity": "high",
+  "incident_class": "unknown",
+  "detected_at": "2026-11-13T14:22:00Z",
+  "received_at": "2026-11-13T14:22:08Z",
+  "affected_components": [
+    "shipment_archive_writer"
+  ],
+  "source": {
+    "source_kind": "alert",
+    "source_name": "synthetic-alert-router",
+    "location": "alert://synthetic/sig-syn-004"
+  },
+  "tags": [
+    "synthetic",
+    "auth"
+  ]
+}

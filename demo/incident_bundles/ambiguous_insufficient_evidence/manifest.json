@@ -1,0 +1,42 @@
+{
+  "bundle_id": "syn-ambiguous-insufficient-evidence",
+  "schema_version": "1.0.0",
+  "created_at": "2026-11-16T08:15:00Z",
+  "description": "[SYNTHETIC DEMO DATA] Synthetic ambiguous incident with insufficient evidence to diagnose a root cause.",
+  "artifacts": [
+    {
+      "artifact_id": "art-signal",
+      "relative_path": "signal.json",
+      "kind": "signal",
+      "media_type": "application/json",
+      "size_bytes": 555,
+      "sha256": "7d39c71a189d665150ea39cab5cd249a5832ea82d13de54056d06ffc13bb8122",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-logs",
+      "relative_path": "logs/partial.log",
+      "kind": "logs",
+      "media_type": "text/plain",
+      "size_bytes": 164,
+      "sha256": "b43835490cffc39056676e60c145d2bb8dc8949298bfa290936aeb79f22af124",
+      "description": "Partial log excerpt missing metrics, config, and change history",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-metadata",
+      "relative_path": "metadata/context.json",
+      "kind": "metadata",
+      "media_type": "application/json",
+      "size_bytes": 161,
+      "sha256": "3cfc3e1a4816df31337ac9b261215f5ec367f4eef914ee77f2db96f89b832c2d",
+      "description": "",
+      "trust_level": "untrusted"
+    }
+  ],
+  "metadata": {
+    "synthetic": true,
+    "generator": "demo/generate_bundles.py"
+  }
+}

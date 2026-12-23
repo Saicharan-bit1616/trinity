@@ -1,0 +1,4 @@
+2026-11-11T11:10:03Z ERROR service=parcel_events_loader schema validation failed: missing required column tracking_id
+2026-11-11T11:10:04Z ERROR service=parcel_events_loader type mismatch cannot cast weight_kg string to double
+2026-11-11T11:11:12Z ERROR service=parcel_events_loader contract violation: incompatible schema version 2.0
+2026-11-11T11:11:20Z INFO service=parcel_events_loader auth_errors=0 429_count=0 oom_kills=0 sql_errors=0

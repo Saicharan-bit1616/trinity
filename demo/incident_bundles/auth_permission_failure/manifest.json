@@ -1,0 +1,62 @@
+{
+  "bundle_id": "syn-auth-permission-failure",
+  "schema_version": "1.0.0",
+  "created_at": "2026-11-13T14:25:00Z",
+  "description": "[SYNTHETIC DEMO DATA] Synthetic IAM/permission policy denial scenario with fake secret to test redaction.",
+  "artifacts": [
+    {
+      "artifact_id": "art-signal",
+      "relative_path": "signal.json",
+      "kind": "signal",
+      "media_type": "application/json",
+      "size_bytes": 566,
+      "sha256": "4ef42d8641be7c7713b5899ff6603ef11fff23420b438156d925a4f83bc152c7",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-diff",
+      "relative_path": "git/iam_policy.diff",
+      "kind": "git_diff",
+      "media_type": "text/plain",
+      "size_bytes": 209,
+      "sha256": "5fa48c89845c6384bc4dface15c47dcebbba332e21b2e04c1aa96272124f5104",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-logs",
+      "relative_path": "logs/writer.log",
+      "kind": "logs",
+      "media_type": "text/plain",
+      "size_bytes": 458,
+      "sha256": "5842c7f20cb5817279eb22c88ae58d1e2473d95e5a3da84cfbdf926beb06acf4",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-config",
+      "relative_path": "config/service_account.json",
+      "kind": "configuration",
+      "media_type": "application/json",
+      "size_bytes": 259,
+      "sha256": "86a88fbbe7729ae07312370934b7fd4c40b89b5a37428ee5cfa3fb9247267d99",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-metrics",
+      "relative_path": "metrics/auth_metrics.json",
+      "kind": "metrics",
+      "media_type": "application/json",
+      "size_bytes": 475,
+      "sha256": "3185f89dc42af309b5847cc43a191ac7bb35eb49fa10afaca5ab14672c0d92a3",
+      "description": "",
+      "trust_level": "untrusted"
+    }
+  ],
+  "metadata": {
+    "synthetic": true,
+    "generator": "demo/generate_bundles.py"
+  }
+}

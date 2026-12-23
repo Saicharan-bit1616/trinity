@@ -1,0 +1,13 @@
+{
+  "service": "shipment_etl_dag",
+  "timestamp": "2026-11-10T06:00:00Z",
+  "upstream": [
+    "raw_orders_dropzone"
+  ],
+  "downstream": [
+    "warehouse_orders_mart",
+    "sla_reporting_dashboard"
+  ],
+  "config_changed": false,
+  "iam_unchanged": true
+}

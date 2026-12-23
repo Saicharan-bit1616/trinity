@@ -4,13 +4,16 @@ build-backend = "hatchling.build"
 
 [project]
 name = "trinity"
-version = "0.1.0"
-description = "Evidence-first autonomous incident investigation framework (foundation)"
+version = "0.3.0"
+description = "Evidence-first autonomous incident investigation framework"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.7,<3.0",
 ]
+
+[project.scripts]
+trinity = "trinity.cli:main"
 
 [project.optional-dependencies]
 dev = [

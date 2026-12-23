@@ -1,0 +1,7 @@
+commit 4c82d19a01f2b3c4d5e6f7a8b9c0d1e2f3a4b5c6
+Date: 2026-11-11T11:02:00Z
+diff --git a/contracts/parcel_event.avsc b/contracts/parcel_event.avsc
+- {"name": "tracking_id", "type": "string"}
++ {"name": "shipment_tracking_code", "type": "string"}
+- {"name": "weight_kg", "type": "double"}
++ {"name": "weight_kg", "type": "string"}

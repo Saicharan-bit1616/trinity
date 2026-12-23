@@ -1,0 +1,4 @@
+2026-11-15T19:10:12Z ERROR service=route_optimizer_worker connection pool exhausted (max_connections=10)
+2026-11-15T19:11:04Z FATAL service=route_optimizer_worker OOMKilled: out of memory (memory_limit=512Mi)
+2026-11-15T19:11:20Z ERROR service=route_optimizer_worker pod entered CrashLoopBackOff
+2026-11-15T19:11:25Z INFO service=route_optimizer_worker auth_errors=0 429_count=0 schema_validation_errors=0 sql_errors=0

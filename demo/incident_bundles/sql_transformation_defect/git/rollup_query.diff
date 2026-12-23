@@ -1,0 +1,5 @@
+commit 9e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b
+Date: 2026-11-12T04:05:00Z
+diff --git a/models/daily_billing_rollup.sql b/models/daily_billing_rollup.sql
+- SELECT o.order_id, SUM(o.amount) FROM orders o LEFT JOIN latest_discount d ON o.id = d.order_id GROUP BY o.order_id
++ SELECT o.order_id, SUM(o.amount) FROM orders o LEFT JOIN discount_history d ON o.customer_id = d.customer_id GROUP BY o.order_id

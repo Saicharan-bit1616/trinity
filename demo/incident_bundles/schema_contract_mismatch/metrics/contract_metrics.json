@@ -1,0 +1,27 @@
+{
+  "timestamp": "2026-11-11T11:15:00Z",
+  "service": "parcel_events_loader",
+  "metrics": [
+    {
+      "name": "schema_parse_errors",
+      "current": 1420,
+      "baseline": 0,
+      "threshold": 5
+    },
+    {
+      "name": "auth_error_rate",
+      "current": 0,
+      "threshold": 5
+    },
+    {
+      "name": "api_429_count",
+      "current": 0,
+      "threshold": 10
+    },
+    {
+      "name": "infra_mem_pct",
+      "current": 41,
+      "threshold": 85
+    }
+  ]
+}

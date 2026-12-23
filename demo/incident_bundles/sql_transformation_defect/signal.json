@@ -1,0 +1,21 @@
+{
+  "signal_id": "sig-syn-003",
+  "title": "Abnormal total inflation in daily_billing_rollup",
+  "summary": "SYNTHETIC: reconciliation check flagged severe output row count mismatch.",
+  "severity": "high",
+  "incident_class": "unknown",
+  "detected_at": "2026-11-12T04:40:00Z",
+  "received_at": "2026-11-12T04:40:10Z",
+  "affected_components": [
+    "daily_billing_rollup"
+  ],
+  "source": {
+    "source_kind": "alert",
+    "source_name": "synthetic-alert-router",
+    "location": "alert://synthetic/sig-syn-003"
+  },
+  "tags": [
+    "synthetic",
+    "sql"
+  ]
+}

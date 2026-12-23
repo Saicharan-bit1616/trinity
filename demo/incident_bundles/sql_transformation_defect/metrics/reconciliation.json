@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-11-12T04:35:00Z",
+  "service": "daily_billing_rollup",
+  "downstream": [
+    "finance_ledger_export"
+  ],
+  "metrics": [
+    {
+      "name": "sql_row_ratio",
+      "current": 3.4,
+      "baseline": 1.0,
+      "threshold": 1.05
+    },
+    {
+      "name": "sql_duplicate_keys",
+      "current": 18200,
+      "baseline": 0,
+      "threshold": 0
+    },
+    {
+      "name": "schema_parse_errors",
+      "current": 0,
+      "threshold": 1
+    },
+    {
+      "name": "infra_cpu_pct",
+      "current": 48,
+      "threshold": 85
+    },
+    {
+      "name": "auth_error_rate",
+      "current": 0,
+      "threshold": 1
+    }
+  ]
+}

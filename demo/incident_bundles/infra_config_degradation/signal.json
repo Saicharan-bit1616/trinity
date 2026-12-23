@@ -1,0 +1,21 @@
+{
+  "signal_id": "sig-syn-006",
+  "title": "Frequent restarts in route_optimizer_worker",
+  "summary": "SYNTHETIC: worker throughput collapsed under load.",
+  "severity": "critical",
+  "incident_class": "unknown",
+  "detected_at": "2026-11-15T19:20:00Z",
+  "received_at": "2026-11-15T19:20:04Z",
+  "affected_components": [
+    "route_optimizer_worker"
+  ],
+  "source": {
+    "source_kind": "alert",
+    "source_name": "synthetic-alert-router",
+    "location": "alert://synthetic/sig-syn-006"
+  },
+  "tags": [
+    "synthetic",
+    "infra"
+  ]
+}

@@ -1,0 +1,2 @@
+2026-11-16T08:09:41Z WARN service=edge_ingest_gateway generic error during request handling
+2026-11-16T08:09:50Z INFO service=edge_ingest_gateway request recovered

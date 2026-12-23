@@ -12,9 +12,10 @@ from trinity.domain import (
     RootCauseDiagnosis,
     TraceRecorder,
 )
+from trinity.engine import InvestigationEngine
 from trinity.security import SecretRedactor
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "Evidence",
@@ -23,6 +24,7 @@ __all__ = [
     "IncidentBundleConnector",
     "IncidentReport",
     "IncidentSignal",
+    "InvestigationEngine",
     "InvestigationStep",
     "InvestigationTrace",
     "ReadOnlyConnector",

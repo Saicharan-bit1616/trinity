@@ -1,0 +1,21 @@
+{
+  "signal_id": "sig-syn-002",
+  "title": "Consumer ingestion halted on parcel_events_loader",
+  "summary": "SYNTHETIC: record rejection spike after payload deserialization errors.",
+  "severity": "high",
+  "incident_class": "unknown",
+  "detected_at": "2026-11-11T11:18:00Z",
+  "received_at": "2026-11-11T11:18:05Z",
+  "affected_components": [
+    "parcel_events_loader"
+  ],
+  "source": {
+    "source_kind": "alert",
+    "source_name": "synthetic-alert-router",
+    "location": "alert://synthetic/sig-syn-002"
+  },
+  "tags": [
+    "synthetic",
+    "schema"
+  ]
+}

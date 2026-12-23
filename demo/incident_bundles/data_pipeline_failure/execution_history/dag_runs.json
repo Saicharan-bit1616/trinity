@@ -1,0 +1,20 @@
+{
+  "service": "shipment_etl_dag",
+  "timestamp": "2026-11-10T06:18:00Z",
+  "runs": [
+    {
+      "run_id": "run-100",
+      "status": "succeeded",
+      "started_at": "2026-11-10T05:00:00Z"
+    },
+    {
+      "run_id": "run-101",
+      "task_status": "failed",
+      "started_at": "2026-11-10T06:00:00Z",
+      "retries_exhausted": true
+    }
+  ],
+  "upstream_partition_missing": true,
+  "failed_tasks": 2,
+  "dead_letter_count": 482
+}

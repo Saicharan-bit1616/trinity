@@ -1,0 +1,62 @@
+{
+  "bundle_id": "syn-data-pipeline-failure",
+  "schema_version": "1.0.0",
+  "created_at": "2026-11-10T06:30:00Z",
+  "description": "[SYNTHETIC DEMO DATA] Synthetic data pipeline missing-partition failure scenario.",
+  "artifacts": [
+    {
+      "artifact_id": "art-signal",
+      "relative_path": "signal.json",
+      "kind": "signal",
+      "media_type": "application/json",
+      "size_bytes": 609,
+      "sha256": "eb515c99a6c174d1bd4e005b51e2b7eec1dd937aacdf01241c34a8df8e05f298",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-logs",
+      "relative_path": "logs/worker.log",
+      "kind": "logs",
+      "media_type": "text/plain",
+      "size_bytes": 548,
+      "sha256": "ffd09dbaedbea4f95e02f87b8503791f1dcab632732560b30da53b76af0eb2a7",
+      "description": "Synthetic ETL worker logs",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-history",
+      "relative_path": "execution_history/dag_runs.json",
+      "kind": "execution_history",
+      "media_type": "application/json",
+      "size_bytes": 437,
+      "sha256": "0caca13e48cbe06a51371d4d73b1ed26d226e28744b85480a2d2c5c004b341a2",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-metrics",
+      "relative_path": "metrics/pipeline_metrics.json",
+      "kind": "metrics",
+      "media_type": "application/json",
+      "size_bytes": 589,
+      "sha256": "54e39893ed7f6995c57b84bb37eb79ad60ce809dcf7b29a4aa689080ed14ee29",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-metadata",
+      "relative_path": "metadata/dependencies.json",
+      "kind": "metadata",
+      "media_type": "application/json",
+      "size_bytes": 256,
+      "sha256": "401bca8c041d7407b844b6b887dbd79426b9fba8c9d16ba04dbab3e658393399",
+      "description": "",
+      "trust_level": "untrusted"
+    }
+  ],
+  "metadata": {
+    "synthetic": true,
+    "generator": "demo/generate_bundles.py"
+  }
+}

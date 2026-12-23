@@ -259,9 +259,7 @@ class EvidenceLedger:
                 )
             expected_seal = self._entry_seals.get(eid)
             if expected_seal is None or self._compute_entry_seal(item) != expected_seal:
-                raise EvidenceIntegrityError(
-                    f"Entry seal verification failed for evidence '{eid}'"
-                )
+                raise EvidenceIntegrityError(f"Entry seal verification failed for evidence '{eid}'")
 
     def export_snapshot(self) -> tuple[Evidence, ...]:
         """Return an immutable snapshot tuple of all stored evidence entries."""

@@ -1,0 +1,4 @@
+2026-11-12T04:22:18Z WARN service=daily_billing_rollup join fanout detected on discount_history
+2026-11-12T04:25:01Z ERROR service=daily_billing_rollup duplicate primary key and row_count explosion (3.4x expected_rows)
+2026-11-12T04:25:02Z ERROR service=daily_billing_rollup wrong aggregation: double-counting invoice totals
+2026-11-12T04:25:10Z INFO service=daily_billing_rollup schema_validation_errors=0 auth_errors=0 429_count=0 oom_kills=0

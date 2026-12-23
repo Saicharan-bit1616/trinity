@@ -1,0 +1,62 @@
+{
+  "bundle_id": "syn-infra-config-degradation",
+  "schema_version": "1.0.0",
+  "created_at": "2026-11-15T19:22:00Z",
+  "description": "[SYNTHETIC DEMO DATA] Synthetic infrastructure resource/config limit degradation scenario.",
+  "artifacts": [
+    {
+      "artifact_id": "art-signal",
+      "relative_path": "signal.json",
+      "kind": "signal",
+      "media_type": "application/json",
+      "size_bytes": 544,
+      "sha256": "ffe90911341e2262b12bcbe95d996d0061e2a3c9553b8acbc7cdb0b51776e678",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-diff",
+      "relative_path": "git/runtime_limits.diff",
+      "kind": "git_diff",
+      "media_type": "text/plain",
+      "size_bytes": 215,
+      "sha256": "70b4bba48f9c79c9be5019cebdf1e83724b77c5de92999d7add79d6460aebaa1",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-logs",
+      "relative_path": "logs/runtime.log",
+      "kind": "logs",
+      "media_type": "text/plain",
+      "size_bytes": 419,
+      "sha256": "d334a3c20166017bfc51ba7202338eadf868ca0307f42251fe30f82a6ca47f13",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-metrics",
+      "relative_path": "metrics/infra_metrics.json",
+      "kind": "metrics",
+      "media_type": "application/json",
+      "size_bytes": 657,
+      "sha256": "d784ac948442b2135cced3a93b4e7182a323bb3ddc2f63dd8bbd73e0eb101436",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-config",
+      "relative_path": "config/worker_runtime.json",
+      "kind": "configuration",
+      "media_type": "application/json",
+      "size_bytes": 174,
+      "sha256": "278a000402a27e2f93e93a01409cbee13342280eb2209f39119bec825da08a0b",
+      "description": "",
+      "trust_level": "untrusted"
+    }
+  ],
+  "metadata": {
+    "synthetic": true,
+    "generator": "demo/generate_bundles.py"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-11-14T16:25:00Z",
+  "service": "carrier_tracking_sync",
+  "downstream": [
+    "customer_notification_svc"
+  ],
+  "metrics": [
+    {
+      "name": "api_429_count",
+      "current": 2850,
+      "baseline": 2,
+      "threshold": 20
+    },
+    {
+      "name": "upstream_latency_ms",
+      "current": 4100,
+      "baseline": 210,
+      "threshold": 800
+    },
+    {
+      "name": "auth_error_rate",
+      "current": 0,
+      "threshold": 5
+    },
+    {
+      "name": "infra_cpu_pct",
+      "current": 29,
+      "threshold": 85
+    },
+    {
+      "name": "schema_parse_errors",
+      "current": 0,
+      "threshold": 1
+    }
+  ]
+}

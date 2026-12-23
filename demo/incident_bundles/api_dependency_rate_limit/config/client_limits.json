@@ -1,0 +1,11 @@
+{
+  "service": "carrier_tracking_sync",
+  "timestamp": "2026-11-14T16:02:00Z",
+  "rps_limit": 250,
+  "quota_used": 250000,
+  "retry_after": 60,
+  "config_changed": true,
+  "upstream": [
+    "external_carrier_api"
+  ]
+}

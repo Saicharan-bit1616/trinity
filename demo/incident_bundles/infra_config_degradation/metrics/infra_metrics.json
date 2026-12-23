@@ -1,0 +1,37 @@
+{
+  "timestamp": "2026-11-15T19:15:00Z",
+  "service": "route_optimizer_worker",
+  "downstream": [
+    "dispatch_scheduler"
+  ],
+  "metrics": [
+    {
+      "name": "mem_usage_pct",
+      "current": 99,
+      "baseline": 48,
+      "threshold": 85
+    },
+    {
+      "name": "conn_pool_utilization_pct",
+      "current": 100,
+      "baseline": 35,
+      "threshold": 80
+    },
+    {
+      "name": "oom_restarts",
+      "current": 7,
+      "baseline": 0,
+      "threshold": 0
+    },
+    {
+      "name": "auth_error_rate",
+      "current": 0,
+      "threshold": 5
+    },
+    {
+      "name": "api_429_count",
+      "current": 0,
+      "threshold": 10
+    }
+  ]
+}

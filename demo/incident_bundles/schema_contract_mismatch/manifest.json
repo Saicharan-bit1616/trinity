@@ -1,0 +1,62 @@
+{
+  "bundle_id": "syn-schema-contract-mismatch",
+  "schema_version": "1.0.0",
+  "created_at": "2026-11-11T11:20:00Z",
+  "description": "[SYNTHETIC DEMO DATA] Synthetic schema/data contract mismatch scenario.",
+  "artifacts": [
+    {
+      "artifact_id": "art-signal",
+      "relative_path": "signal.json",
+      "kind": "signal",
+      "media_type": "application/json",
+      "size_bytes": 566,
+      "sha256": "6f665d8e0ac338f4438031342b9c87ea5b8a53a1c481942778d2bc642dbdd725",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-diff",
+      "relative_path": "git/producer_schema.diff",
+      "kind": "git_diff",
+      "media_type": "text/plain",
+      "size_bytes": 329,
+      "sha256": "4e7da860196256a64d11a10dd41da31784885304ffb91d45ee86040c2bf330ca",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-logs",
+      "relative_path": "logs/consumer.log",
+      "kind": "logs",
+      "media_type": "text/plain",
+      "size_bytes": 441,
+      "sha256": "13a11372887213b53047fcb15536e904c96ec053e5d798f4d0cf3e6c197e9ad7",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-config",
+      "relative_path": "config/contract.json",
+      "kind": "configuration",
+      "media_type": "application/json",
+      "size_bytes": 304,
+      "sha256": "4def635e2641c293ca2b39d55051fd5013ed4f02fc8c2da69095941088677442",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-metrics",
+      "relative_path": "metrics/contract_metrics.json",
+      "kind": "metrics",
+      "media_type": "application/json",
+      "size_bytes": 473,
+      "sha256": "5e4b664ae83a2d3d7862bf383f2639c32c7bb6bc49a52705e929962ebaff9b9c",
+      "description": "",
+      "trust_level": "untrusted"
+    }
+  ],
+  "metadata": {
+    "synthetic": true,
+    "generator": "demo/generate_bundles.py"
+  }
+}

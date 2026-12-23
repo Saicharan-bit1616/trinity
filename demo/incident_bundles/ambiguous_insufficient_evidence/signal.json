@@ -1,0 +1,21 @@
+{
+  "signal_id": "sig-syn-007",
+  "title": "Intermittent slowdown on edge_ingest_gateway",
+  "summary": "SYNTHETIC: brief latency bump reported; telemetry incomplete.",
+  "severity": "medium",
+  "incident_class": "unknown",
+  "detected_at": "2026-11-16T08:10:00Z",
+  "received_at": "2026-11-16T08:10:30Z",
+  "affected_components": [
+    "edge_ingest_gateway"
+  ],
+  "source": {
+    "source_kind": "alert",
+    "source_name": "synthetic-alert-router",
+    "location": "alert://synthetic/sig-syn-007"
+  },
+  "tags": [
+    "synthetic",
+    "ambiguous"
+  ]
+}

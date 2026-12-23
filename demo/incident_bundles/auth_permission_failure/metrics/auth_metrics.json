@@ -1,0 +1,27 @@
+{
+  "timestamp": "2026-11-13T14:18:00Z",
+  "service": "shipment_archive_writer",
+  "metrics": [
+    {
+      "name": "http_403_errors",
+      "current": 940,
+      "baseline": 0,
+      "threshold": 5
+    },
+    {
+      "name": "api_429_count",
+      "current": 0,
+      "threshold": 10
+    },
+    {
+      "name": "infra_mem_pct",
+      "current": 37,
+      "threshold": 85
+    },
+    {
+      "name": "schema_parse_errors",
+      "current": 0,
+      "threshold": 1
+    }
+  ]
+}

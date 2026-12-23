@@ -1,0 +1,4 @@
+2026-11-13T14:12:04Z ERROR service=shipment_archive_writer HTTP 403 Forbidden: iam policy denied write
+2026-11-13T14:12:05Z ERROR service=shipment_archive_writer permission denied: insufficient scope archive:write
+2026-11-13T14:12:06Z DEBUG service=shipment_archive_writer Authorization: Bearer syn_fake_token_should_be_redacted_123456
+2026-11-13T14:12:09Z INFO service=shipment_archive_writer 429_count=0 oom_kills=0 schema_validation_errors=0 sql_errors=0

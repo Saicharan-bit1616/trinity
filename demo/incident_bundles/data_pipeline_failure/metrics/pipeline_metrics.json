@@ -1,0 +1,33 @@
+{
+  "timestamp": "2026-11-10T06:20:00Z",
+  "service": "shipment_etl_dag",
+  "metrics": [
+    {
+      "name": "pipeline_freshness_lag_sec",
+      "current": 2700,
+      "baseline": 300,
+      "threshold": 900
+    },
+    {
+      "name": "dag_failed_tasks",
+      "current": 2,
+      "baseline": 0,
+      "threshold": 0
+    },
+    {
+      "name": "auth_error_rate",
+      "current": 0,
+      "threshold": 5
+    },
+    {
+      "name": "infra_cpu_pct",
+      "current": 34,
+      "threshold": 85
+    },
+    {
+      "name": "api_429_count",
+      "current": 0,
+      "threshold": 10
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "service": "parcel_events_loader",
+  "timestamp": "2026-11-11T11:00:00Z",
+  "schema_version": "1.4",
+  "required_columns": [
+    "tracking_id",
+    "weight_kg",
+    "hub_code"
+  ],
+  "nullable": false,
+  "upstream": [
+    "parcel_producer_api"
+  ],
+  "downstream": [
+    "delivery_eta_service"
+  ]
+}

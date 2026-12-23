@@ -1,0 +1,5 @@
+{
+  "service": "edge_ingest_gateway",
+  "timestamp": "2026-11-16T08:10:00Z",
+  "note": "Metrics exporter and git history were unavailable during this window."
+}

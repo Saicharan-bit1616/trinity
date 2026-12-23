@@ -1,0 +1,52 @@
+{
+  "bundle_id": "syn-sql-transformation-defect",
+  "schema_version": "1.0.0",
+  "created_at": "2026-11-12T04:45:00Z",
+  "description": "[SYNTHETIC DEMO DATA] Synthetic SQL join-fanout transformation defect scenario.",
+  "artifacts": [
+    {
+      "artifact_id": "art-signal",
+      "relative_path": "signal.json",
+      "kind": "signal",
+      "media_type": "application/json",
+      "size_bytes": 564,
+      "sha256": "0a734f2f54a678eb985736c2fb66809fe3299a8299032cb2f1282cdd6dfd7862",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-diff",
+      "relative_path": "git/rollup_query.diff",
+      "kind": "git_diff",
+      "media_type": "text/plain",
+      "size_bytes": 403,
+      "sha256": "1bc6ecb7dddc46fd9a95a326e6cb6b46b3de26ac96d1fb2aaa51cf120e42d742",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-logs",
+      "relative_path": "logs/transform.log",
+      "kind": "logs",
+      "media_type": "text/plain",
+      "size_bytes": 445,
+      "sha256": "3a71678c727277e110c42b036baf705711d06785d952b23568f116f753ccb88f",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-metrics",
+      "relative_path": "metrics/reconciliation.json",
+      "kind": "metrics",
+      "media_type": "application/json",
+      "size_bytes": 642,
+      "sha256": "730fb039657c5e57c13ff6c72f804927056fee3c2225e3a2d643c1253274e09d",
+      "description": "",
+      "trust_level": "untrusted"
+    }
+  ],
+  "metadata": {
+    "synthetic": true,
+    "generator": "demo/generate_bundles.py"
+  }
+}

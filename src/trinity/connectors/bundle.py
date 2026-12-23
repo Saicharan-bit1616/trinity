@@ -149,9 +149,7 @@ class IncidentBundleConnector(ReadOnlyConnector, ABC):
             record = self.read_artifact(artifact.artifact_id)
             if needle is not None:
                 haystack = (
-                    record.content
-                    if isinstance(record.content, str)
-                    else str(record.content)
+                    record.content if isinstance(record.content, str) else str(record.content)
                 ).lower()
                 if needle not in haystack and needle not in record.summary.lower():
                     continue

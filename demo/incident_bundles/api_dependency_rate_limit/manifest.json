@@ -1,0 +1,52 @@
+{
+  "bundle_id": "syn-api-dependency-rate-limit",
+  "schema_version": "1.0.0",
+  "created_at": "2026-11-14T16:32:00Z",
+  "description": "[SYNTHETIC DEMO DATA] Synthetic external API throttling and dependency outage scenario.",
+  "artifacts": [
+    {
+      "artifact_id": "art-signal",
+      "relative_path": "signal.json",
+      "kind": "signal",
+      "media_type": "application/json",
+      "size_bytes": 557,
+      "sha256": "8bea6c8efed216cb029f14cb22e302cfd9905bbc69fb7b2e6f151e91a8abbb6c",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-logs",
+      "relative_path": "logs/sync_client.log",
+      "kind": "logs",
+      "media_type": "text/plain",
+      "size_bytes": 441,
+      "sha256": "675e50f2551309a2598143676117cea6a98fd6c3bc1e85da0af8b22903ae939f",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-metrics",
+      "relative_path": "metrics/dependency_metrics.json",
+      "kind": "metrics",
+      "media_type": "application/json",
+      "size_bytes": 648,
+      "sha256": "e21a5831a1fe1a9152564d9ce8ac109fab1791cd681a77e22f119a0259a9a9ad",
+      "description": "",
+      "trust_level": "untrusted"
+    },
+    {
+      "artifact_id": "art-config",
+      "relative_path": "config/client_limits.json",
+      "kind": "configuration",
+      "media_type": "application/json",
+      "size_bytes": 219,
+      "sha256": "0abf95140c376dbb05d19baf9943b9815fc80595eb79b05a0dae17ef6a038ad2",
+      "description": "",
+      "trust_level": "untrusted"
+    }
+  ],
+  "metadata": {
+    "synthetic": true,
+    "generator": "demo/generate_bundles.py"
+  }
+}

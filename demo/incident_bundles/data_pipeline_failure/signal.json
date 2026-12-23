@@ -1,0 +1,24 @@
+{
+  "signal_id": "sig-syn-001",
+  "title": "Hourly ingestion SLA breach on shipment_etl_dag",
+  "summary": "SYNTHETIC: freshness_lag exceeded SLA window after batch job retries failed.",
+  "severity": "high",
+  "incident_class": "unknown",
+  "detected_at": "2026-11-10T06:25:00Z",
+  "received_at": "2026-11-10T06:25:12Z",
+  "affected_components": [
+    "shipment_etl_dag"
+  ],
+  "source": {
+    "source_kind": "alert",
+    "source_name": "synthetic-alert-router",
+    "location": "alert://synthetic/sig-syn-001"
+  },
+  "tags": [
+    "synthetic",
+    "etl"
+  ],
+  "raw_metadata": {
+    "synthetic": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "service": "route_optimizer_worker",
+  "timestamp": "2026-11-15T19:00:00Z",
+  "memory_limit": "512Mi",
+  "max_connections": 10,
+  "pool_size": 10,
+  "replica_count": 2
+}
