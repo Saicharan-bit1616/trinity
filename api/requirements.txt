@@ -1,0 +1,3 @@
+# Deployment dependencies for the TRINITY FastAPI serverless backend.
+fastapi>=0.115,<1.0
+pydantic>=2.7,<3.0

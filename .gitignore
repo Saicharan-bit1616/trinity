@@ -37,6 +37,8 @@ traces/
 
 # Node (for future UI)
 node_modules/
+frontend/dist/
+frontend/.vite/
 
 # IDE & OS
 .vscode/
