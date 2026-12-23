@@ -150,10 +150,27 @@ Enforce tighter budgets:
   --max-seconds 5.0
 ```
 
+Additional CLI flags:
+- `--trace-dir PATH`: Directory for redacted forensic trace output when `--output-dir` is omitted (default: `./traces`). Refuses paths inside the source bundle directory.
+- `--no-trace-file`: Skip writing the redacted forensic trace JSON file to disk (useful for dry runs or stdout-only piping).
+
+Note on forensic replay: `ForensicReplayer` is currently available through the **Python API** (`from trinity.engine import ForensicReplayer`) and runs automatically inside `trinity investigate`; there is no standalone `trinity replay` CLI subcommand yet.
+
 CLI exit codes:
 - `0`: Completed with `confirmed_likely`, `probable`, or `no_incident_detected`.
 - `2`: Completed honestly with `inconclusive` or `insufficient_evidence`.
 - `1`: Bundle validation, integrity, replay, or runtime error.
+
+### Level 1 Hackathon Demo
+
+See the [Level 1 Demo Runbook](docs/LEVEL1_DEMO_RUNBOOK.md) for the three selected demonstration scenarios (`auth_permission_failure`, `data_pipeline_failure`, `ambiguous_insufficient_evidence`), exact commands, expected outputs, replay checks, and suggested live presentation sequence.
+
+---
+
+## Reproducibility
+
+- **Semantic reproducibility:** Investigation decisions, detection status, diagnosis status, leading/competing hypotheses, supporting and refuting evidence IDs, confidence scores, step ordering, and termination reasons remain consistent across repeated runs on the same bundle.
+- **Exact digest reproducibility:** Live CLI runs include wall-clock UTC timestamps and `time.monotonic()` execution durations (`duration_ms`, `elapsed_ms`), so `reproducibility_digest` can differ between separate CLI invocations. Fixed-clock deterministic digest equality is covered in unit tests for `EvidenceLedger` (`tests/test_ledger.py`) and `TraceRecorder` (`tests/test_trace.py`).
 
 ---
 
@@ -171,6 +188,7 @@ CLI exit codes:
 
 - **Deterministic heuristic engine (no LLM yet):** Signal extraction and hypothesis scoring rely on structured parsing, metric thresholds, and domain-pattern evidence extractors. Novel phrasing or deeply obfuscated multi-hop defects without recognizable indicators fall back honestly to `unknown` / `insufficient_evidence`.
 - **Single-node local bundle input only:** Live connectors (Prometheus, Loki, GitHub, cloud APIs) are not implemented yet.
+- **Forensic replay is API-only:** `ForensicReplayer` runs automatically during `trinity investigate` and can be invoked from Python, but there is no standalone `trinity replay` CLI subcommand yet.
 - **No cryptographic prompt-injection guarantee:** Delimiter framing in `wrap_untrusted_data` is defense-in-depth only; security relies on zero shell/write tool access and deterministic execution.
 - **Secret redaction is not complete PII protection:** Pattern- and key-based masking cannot catch arbitrary custom formats, encoded/split secrets, or general PII.
 - **Non-UTF-8 binary artifacts rejected:** Artifacts must be valid UTF-8 text/JSON.
