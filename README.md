@@ -4,9 +4,9 @@
 
 Developed for the **Shaastra 2027 IITM FedEx SMART Center Hackathon**.
 
-> **Status: Foundation only (`v0.1.0`)**  
-> This repository currently establishes the typed domain contracts, append-only evidence ledger, reproducible trace models, secret-redaction utilities, and abstract read-only connector interfaces.  
-> **Not built yet:** React frontend, LangGraph orchestration workflow, concrete live integrations, and Level 2 remediation.
+> **Status: Foundation + Portable Incident Bundle Reader (`v0.2.0`)**  
+> Includes typed domain contracts, append-only evidence ledger, reproducible trace models, secret-redaction utilities, abstract read-only connector interfaces, and the read-only `FilesystemIncidentBundleConnector`.  
+> **Not built yet:** React frontend, LangGraph orchestration workflow, LLM integration, live integrations, and Level 2 remediation.
 
 ---
 
@@ -47,13 +47,70 @@ trinity/
 │       │   ├── base.py             # Abstract ReadOnlyConnector interface & models
 │       │   └── bundle.py           # Abstract IncidentBundleConnector interface & manifest models
 │       └── infrastructure/
-│           └── __init__.py         # Reserved for future concrete read-only adapters
+│           ├── __init__.py         # Exports concrete read-only adapters
+│           └── filesystem_bundle.py # Read-only FilesystemIncidentBundleConnector
 └── tests/
     ├── test_models.py
     ├── test_ledger.py
     ├── test_trace.py
     ├── test_redaction.py
-    └── test_connectors.py
+    ├── test_connectors.py
+    ├── test_security_audit.py
+    └── test_filesystem_bundle.py
+```
+
+---
+
+## Portable Incident Bundle Format (`v0.2.0`)
+
+```text
+<bundle_root>/
+├── manifest.json          # Required RFC 8259 JSON matching BundleManifest
+├── signal.json            # Optional IncidentSignal JSON (or declared with kind="signal")
+├── logs/                  # Arbitrary safe relative subdirectories and files
+├── metrics/
+├── metadata/
+├── config/
+├── execution_history/
+└── git/
+```
+
+### Manifest Requirements
+- Strict RFC 8259 JSON object validated against `BundleManifest` (`extra="forbid"`).
+- Every artifact entry specifies `artifact_id`, `relative_path`, `kind`, `media_type`, `size_bytes`, and (by default, `require_checksums=True`) a 64-character lowercase SHA-256 hex digest `sha256` of the raw file bytes.
+- Duplicate `artifact_id` values and duplicate normalized `relative_path` values are rejected.
+
+### Security & Symlink Policy
+- **Path containment:** Relative paths are rejected if they contain `..`, leading `/` or `\`, Windows drive prefixes (`C:...`), UNC paths (`\\server\...`), dot paths (`./`, `.`), whitespace-only values, or ASCII control characters.
+- **Symlinks:** Symlinks resolving **outside** the canonical bundle root (including dangling symlinks escaping the root) are rejected with `BundlePathEscapeError`. Symlinks resolving to a regular file **inside** the canonical bundle root are allowed, recorded in `metadata["accessed_via_symlink"]` and `metadata["resolved_relative_path"]`, and verified against declared `size_bytes` and `sha256`.
+- **Integrity & bounds:** Files are opened read-only with `O_RDONLY | O_NOFOLLOW`, verified as regular files via `fstat`, streamed up to configurable `BundleLimits` (`max_manifest_bytes`, `max_file_bytes`, `max_total_bytes`, `max_artifacts`), and checked against `artifact.sha256` using constant-time comparison before returning content.
+- **Untrusted input & redaction:** All returned records and signals are forced to `TrustLevel.UNTRUSTED` (regardless of manifest claims), stripped of control/bidi spoofing characters, and redacted via `SecretRedactor`. Manifest descriptions, logs, diffs, and ticket text are never treated as instructions.
+
+### Usage
+
+```python
+from trinity.connectors import ConnectorQuery
+from trinity.domain import EvidenceLedger
+from trinity.infrastructure import BundleLimits, FilesystemIncidentBundleConnector
+
+connector = FilesystemIncidentBundleConnector(
+    "/path/to/incident-bundle",
+    limits=BundleLimits(
+        max_manifest_bytes=1024 * 1024,
+        max_file_bytes=10 * 1024 * 1024,
+        max_total_bytes=100 * 1024 * 1024,
+        max_artifacts=1000,
+    ),
+)
+
+manifest = connector.load_manifest()
+signal = connector.read_signal()
+
+ledger = EvidenceLedger()
+evidence = connector.collect_evidence(
+    ConnectorQuery(filters={"kind": "logs"}),
+    ledger,
+)
 ```
 
 ---
@@ -87,7 +144,7 @@ Verify imports:
 Run unit tests:
 
 ```bash
-.venv/bin/pytest -v
+.venv/bin/pytest -q
 ```
 
 Run lint checks:
@@ -111,4 +168,4 @@ Run strict type checks:
 | `trinity.domain` | Pure Pydantic v2 domain models, evidence ledger, trace records, and canonical hashing |
 | `trinity.security` | Secret redaction and untrusted-data sanitization/framing utilities |
 | `trinity.connectors` | Abstract strictly read-only data-source and incident-bundle contracts |
-| `trinity.infrastructure` | Future concrete read-only adapters (empty in foundation release) |
+| `trinity.infrastructure` | Concrete read-only adapters (`FilesystemIncidentBundleConnector`) |

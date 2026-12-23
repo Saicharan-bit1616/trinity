@@ -1,9 +1,25 @@
-"""Infrastructure layer reserved for concrete read-only adapters.
+"""Infrastructure layer containing concrete strictly read-only adapters."""
 
-No fake live integrations or write-capable tools are implemented in the
-foundation release. Future concrete adapters (such as a local filesystem
-incident-bundle reader or read-only Git/logs/metrics readers) should live in
-this package and implement the contracts in `trinity.connectors`.
-"""
+from trinity.infrastructure.filesystem_bundle import (
+    DEFAULT_MANIFEST_FILENAME,
+    DEFAULT_SIGNAL_FILENAME,
+    BundleChecksumError,
+    BundleLimits,
+    BundleManifestError,
+    BundlePathEscapeError,
+    BundleReadError,
+    BundleSizeLimitError,
+    FilesystemIncidentBundleConnector,
+)
 
-__all__: list[str] = []
+__all__ = [
+    "DEFAULT_MANIFEST_FILENAME",
+    "DEFAULT_SIGNAL_FILENAME",
+    "BundleChecksumError",
+    "BundleLimits",
+    "BundleManifestError",
+    "BundlePathEscapeError",
+    "BundleReadError",
+    "BundleSizeLimitError",
+    "FilesystemIncidentBundleConnector",
+]
