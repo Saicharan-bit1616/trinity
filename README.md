@@ -8,19 +8,27 @@
 
 Built for the **Shaastra 2027 · IITM FedEx SMART Center Hackathon**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20TRACEFORGE-b44e2b?style=for-the-badge)](https://trinity-me7k31o7k-teamhydera.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20TRACEFORGE-b44e2b?style=for-the-badge)](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi)
 ![Release](https://img.shields.io/badge/release-v0.3.0-211f1b?style=for-the-badge)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3f6b4b?style=for-the-badge)
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-963f22?style=for-the-badge)
 ![Safety](https://img.shields.io/badge/investigation-read--only-3f6b4b?style=for-the-badge)
 
-[Live Demo](https://trinity-me7k31o7k-teamhydera.vercel.app) · [Quickstart](#quickstart) · [Live Prometheus Demo](#live-prometheus-demo) · [API Reference](#api-reference) · [Attestation](#cryptographic-attestation) · [Limitations](#honest-limitations)
+[Live Demo](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi) · [Quickstart](#quickstart) · [Live Prometheus Demo](#live-prometheus-demo) · [API Reference](#api-reference) · [Attestation](#cryptographic-attestation) · [Limitations](#honest-limitations)
 
 </div>
 
 ---
 
 > **Naming:** The web product is branded **TRACEFORGE**. The repository, Python package (`src/trinity/`), CLI command (`trinity`), and some API identifiers retain the original internal name for compatibility.
+
+## Live Demo
+
+**[Open the public TRACEFORGE demo](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi)**
+
+Open the live demo to explore TRACEFORGE's incident investigation workflow. This is the tested public share URL; use it rather than older deployment-specific links that may require Vercel team access.
+
+The hosted application runs the seven synthetic offline incident bundles. The Prometheus-backed live integration is demonstrated separately using the local Docker Compose environment; the hosted deployment does not connect to a local Prometheus instance.
 
 ## The problem
 
@@ -59,7 +67,7 @@ All investigation connectors are read-only. TRACEFORGE does not apply fixes or m
 
 ## Live application
 
-**[Open the deployed TRACEFORGE application](https://trinity-me7k31o7k-teamhydera.vercel.app)**
+**[Open the deployed TRACEFORGE application](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi)**
 
 The hosted application runs the portable offline scenario bundles. The Prometheus-backed live integration is demonstrated separately using a local Docker Compose environment; the local Prometheus service is not exposed to the Vercel deployment.
 
@@ -248,7 +256,7 @@ The project uses the Vercel FastAPI preset and a single-origin ASGI application:
 - Do not set `TRINITY_PROMETHEUS_URL` on Vercel unless the Prometheus service is intentionally reachable from the deployment environment. The local demo Prometheus instance is not publicly exposed.
 - `TRINITY_SIGNING_PRIVATE_KEY_B64` is optional; configure a securely managed persistent key if stable server signing identity is required.
 
-The current hosted demo is available at **[trinity-me7k31o7k-teamhydera.vercel.app](https://trinity-me7k31o7k-teamhydera.vercel.app)**.
+The current hosted demo is available at **[trinity-me7k31o7k-teamhydera.vercel.app](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi)**.
 
 ## Honest limitations
 
