@@ -512,6 +512,12 @@ def _extract_numeric_metrics(
 
         if breached:
             seq_counter[0] += 1
+            comp_suffix = f" on {', '.join(components)}" if components else ""
+            prefix = (
+                "Unclassified metric anomaly"
+                if domain == FailureDomain.UNKNOWN
+                else "Metric anomaly"
+            )
             features.append(
                 ObservedFeature(
                     feature_id=f"feat-{seq_counter[0]:05d}",
@@ -520,7 +526,7 @@ def _extract_numeric_metrics(
                     domain=domain,
                     polarity="supporting",
                     kind="metric",
-                    summary=f"Metric anomaly: {detail}",
+                    summary=f"{prefix}: {detail}{comp_suffix}",
                     weight=1.5 if domain != FailureDomain.UNKNOWN else 0.9,
                     observed_at=m_ts,
                     components=components,

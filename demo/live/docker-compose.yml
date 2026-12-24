@@ -1,0 +1,29 @@
+services:
+  demo-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DEMO_SERVICE_NAME: orders-api
+      DEMO_SERVICE_VERSION: 1.4.0
+      DEMO_FAULT_TOKEN: ${DEMO_FAULT_TOKEN:-local-demo-fault-token}
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=2h"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      demo-service:
+        condition: service_healthy
