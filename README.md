@@ -1,228 +1,197 @@
-<div align="center">
+# TRINITY
 
-<h1>TRACEFORGE</h1>
+**Evidence-First Autonomous Incident Investigation Framework**
 
-<h3>Evidence-First Autonomous Incident Investigation Framework</h3>
+Developed for the **Shaastra 2027 IITM FedEx SMART Center Hackathon**.
 
-<p><strong>Don't guess. Investigate. Prove.</strong></p>
-
-<p>
-  <em>Built for the Shaastra 2027 IITM FedEx SMART Center Hackathon</em>
-</p>
-
-<p>
-  <img src="https://img.shields.io/badge/release-v0.3.0-211f1b?style=for-the-badge&labelColor=5c5850&color=b44e2b" alt="Release v0.3.0" />
-  <img src="https://img.shields.io/badge/python-3.12%2B-211f1b?style=for-the-badge&labelColor=5c5850&color=3f6b4b" alt="Python 3.12+" />
-  <img src="https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-211f1b?style=for-the-badge&labelColor=5c5850&color=963f22" alt="React 19 + Vite" />
-  <img src="https://img.shields.io/badge/mode-read--only-211f1b?style=for-the-badge&labelColor=5c5850&color=3f6b4b" alt="Read-Only Mode" />
-</p>
-
-<p>
-  <a href="#quickstart">Quickstart</a> &middot;
-  <a href="#live-prometheus-demo">Live Prometheus Demo</a> &middot;
-  <a href="#api-reference">API Reference</a> &middot;
-  <a href="#cryptographic-attestation-vs-replay">Verification & Signing</a> &middot;
-  <a href="#vercel-deployment">Vercel Deployment</a>
-</p>
-
-</div>
+> **Status: Investigation Engine (`v0.3.0`)**
+>
+> **Implemented:** Typed domain contracts, append-only sealed evidence ledger, reproducible forensic traces, secret-redaction utilities, strictly read-only connector contracts, secure filesystem incident bundle reader, deterministic end-to-end investigation engine (detection, adaptive planning, competing hypotheses, causal timeline & blast radius, counterfactual verification, forensic replay), 7 synthetic demo bundles, and the `trinity` CLI.
+>
+> **Not implemented yet:** React frontend, LLM/Gemini reasoning layer, LangGraph orchestration, live production integrations (Prometheus/Loki/GitHub/Cloud APIs), and Level 2 remediation.
 
 ---
 
-> **Naming note:** The displayed web product identity is **TRACEFORGE**. The repository URL, Python package (`src/trinity/`), CLI binary (`trinity`), and scenario IDs retain the original internal identifier `trinity` for backward compatibility.
-
-## Overview
-
-TRACEFORGE replaces guesswork during incident triage with an **auditable, strictly read-only, evidence-first investigation pipeline**:
-
-1. **Genuine live observability (Prometheus):** Connects read-only to a server-configured Prometheus instance, compares recent vs baseline windows using allowlisted PromQL templates (no raw client PromQL, no SSRF URLs), and normalizes scraped metrics into untrusted, provenance-backed evidence records.
-2. **Generalized investigation (no scenario-ID coupling):** Investigates both the **7 portable offline incident bundles** and **arbitrary unseen live/custom evidence** without requiring a predefined scenario ID. Unknown anomalies are preserved with exact metric/component summaries and honestly return `insufficient_evidence` when causation cannot be justified.
-3. **Evidence-backed root-cause claims & counterfactual checks:** Enforces referential integrity across every diagnosis, hypothesis, and step. A non-null `root_cause_statement` is rejected if `supporting_evidence_ids` is empty or references missing ledger entries.
-4. **Full-report Ed25519 attestation:** Signs the entire semantic outcome (signal, diagnosis, root-cause claim, confidence, supporting/contradicting evidence IDs, full evidence ledger entries including summaries/metadata/provenance, hypotheses, counterfactual checks, timeline, blast radius, and trace digest) with **Ed25519**.
-5. **Interactive warm-paper web workspace:** React 19 + TypeScript + Vite frontend featuring the 14-node draggable investigation workflow canvas, `ContextMeter` real-budget breakdown, `StaggeredMenu`, `FloatingLines` hero shader, `TargetCursor`, and full-stack FastAPI single-origin hosting.
-
----
-
-## Live Prometheus Demo
-
-Requires Docker and Docker Compose (tested with Docker `29.10.2` and Compose `5.8.1`). No Loki, Grafana, or external cloud accounts are required.
-
-```bash
-# 1. Start the instrumented demo service (127.0.0.1:8080) and Prometheus (127.0.0.1:9090)
-./demo/live/start_demo.sh
-
-# 2. Start the TRACEFORGE FastAPI backend pointing at Prometheus
-TRINITY_PROMETHEUS_URL=http://127.0.0.1:9090 \
-  .venv/bin/uvicorn api.index:app --host 127.0.0.1 --port 8000
-
-# 3. Start the Vite frontend (proxies /api -> 127.0.0.1:8000)
-npm --prefix frontend run dev -- --host 127.0.0.1
-```
-
-### Repeatable Judge Demo Sequence
-
-```bash
-# Baseline (healthy) -> returns no_incident_detected / insufficient_evidence
-curl -sS -X POST http://127.0.0.1:8000/api/investigate/live \
-  -H "Content-Type: application/json" \
-  -d '{"service":"orders-api","lookback_minutes":2,"baseline_minutes":5}'
-
-# Inject real auth failure spike (401/403 + auth_failure counter)
-./demo/live/inject_fault.sh auth_spike
-
-# Inject rate-limit or infra saturation faults
-./demo/live/inject_fault.sh rate_limit_spike
-./demo/live/inject_fault.sh infra_saturation
-
-# Inject an unseen custom metric divergence -> returns insufficient_evidence (hyp-unknown)
-./demo/live/inject_fault.sh unknown_anomaly
-
-# Recover / reset all fault toggles
-./demo/live/inject_fault.sh clear_faults
-
-# Stop containers after the demo
-docker compose -f demo/live/docker-compose.yml down -v
-```
-
-**Fallback path:** When `TRINITY_PROMETHEUS_URL` is unset or unreachable (e.g., on Vercel Preview without a reachable Prometheus server), `GET /api/live/status` reports `configured: false` / `reachable: false` with `fallback: "offline_bundles"`, `POST /api/investigate/live` returns HTTP `503 connector_unavailable`, and all seven portable offline demo bundles remain fully interactive.
-
----
-
-## Quickstart (Local Full Stack & CLI)
-
-```bash
-# Python 3.12+ dependencies (locked via uv.lock)
-uv sync --locked --extra api --extra dev --python 3.12
-
-# Frontend dependencies
-npm --prefix frontend ci
-
-# CLI investigation over an offline bundle
-.venv/bin/trinity investigate demo/incident_bundles/auth_permission_failure
-
-# Single-origin production preview (FastAPI serves built frontend/dist + /api/*)
-npm --prefix frontend run build
-.venv/bin/uvicorn api.vercel_app:app --host 127.0.0.1 --port 8000
-```
-
----
-
-## API Reference
-
-All endpoints run read-only with a `2 MiB` body cap, JSON nesting depth cap (`32`), RFC 9112 framing checks, and security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Request-ID`, `Cache-Control: no-store` on `/api/*`).
-
-| Method & Path | Purpose |
-| --- | --- |
-| `GET /api/health` | Liveness check returning `status`, `engine_version`, `api_version` |
-| `GET /api/scenarios` | Lists the 7 allowlisted offline demo bundles (no precomputed diagnoses) |
-| `GET /api/scenarios/{bundle_id}/manifest` | Returns validated manifest metadata without host filesystem paths |
-| `POST /api/investigate` | Runs `InvestigationEngine` on one of the 7 allowlisted offline scenarios |
-| `POST /api/replay` | Replays and checks trace consistency (`report_fully_authenticated` is always `false` for unsigned replay) |
-| `GET /api/live/status` | Reports whether server-configured Prometheus is reachable (`fallback: "offline_bundles"`) |
-| `POST /api/investigate/live` | Scrapes server-configured Prometheus read-only (no arbitrary URL or raw PromQL accepted), runs investigation, returns Ed25519 attestation |
-| `POST /api/investigate/evidence` | Generalized investigation over caller-supplied `IncidentSignal` + normalized `ConnectorRecord` items (max 50 records) |
-| `POST /api/verify-attestation` | Verifies Ed25519 signature and all canonical semantic digests over an outcome |
-
----
-
-## Cryptographic Attestation vs Replay
-
-| Mechanism | What it verifies | Limitation |
-| --- | --- | --- |
-| **Unsigned Replay (`POST /api/replay`)** | `config_sha256`, `read_only=True`, `termination_reason`, `trace_id`, `reproducibility_digest`, evidence presence, and `ev.content_sha256` | **`report_fully_authenticated: false`**. Does not authenticate `diagnosis` narrative, `confidence`, `hypotheses`, `ev.summary`/`metadata`/`provenance`. Anyone editing both trace and report can recompute SHA-256. |
-| **Ed25519 Attestation (`POST /api/verify-attestation`)** | Cryptographic signature + canonical SHA-256 bindings over `signal`, full `diagnosis` (incl. `root_cause_statement`, `confidence`, evidence IDs), `hypotheses`, full `evidence` ledger entries, `counterfactuals`, `timeline`, `blast_radius`, `termination_reason`, and `trace_digest` | Signature validity proves integrity under `key_id`. **Signer identity trust** requires pinning `trusted_public_key_b64` out-of-band (`key_trust: "caller_pinned"`). Unpinned keys report `embedded_untrusted_key`. Set `TRINITY_SIGNING_PRIVATE_KEY_B64` for persistent server signing keys; otherwise an ephemeral per-process keypair is generated (`ephemeral_local_key`). |
-
----
-
-## Seven Offline Demo Scenarios
-
-| Bundle ID | Failure Class | Detection | Diagnosis | Leading Hypothesis | Conf. |
-| --- | --- | --- | --- | --- | :---: |
-| `data_pipeline_failure` | Data pipeline failure *(+ prompt injection)* | `confirmed_incident` | `confirmed_likely` | `hyp-data_pipeline` | `0.80` |
-| `schema_contract_mismatch` | Schema / contract mismatch | `confirmed_incident` | `confirmed_likely` | `hyp-schema_contract` | `0.92` |
-| `sql_transformation_defect` | SQL join-fanout defect | `confirmed_incident` | `confirmed_likely` | `hyp-sql_transformation` | `0.92` |
-| `auth_permission_failure` | IAM / permission denial *(+ synthetic secrets)* | `confirmed_incident` | `confirmed_likely` | `hyp-auth_permission` | `0.92` |
-| `api_dependency_rate_limit` | External API throttling (`HTTP 429`) | `confirmed_incident` | `confirmed_likely` | `hyp-api_dependency` | `0.92` |
-| `infra_config_degradation` | Config / resource saturation (`OOMKilled`) | `confirmed_incident` | `confirmed_likely` | `hyp-infra_config` | `0.92` |
-| `ambiguous_insufficient_evidence` | Incomplete / ambiguous telemetry | `possible_anomaly` | `insufficient_evidence` | `hyp-unknown` | `0.31` |
-
-See **[docs/LEVEL1_DEMO_RUNBOOK.md](docs/LEVEL1_DEMO_RUNBOOK.md)** for the guided offline walkthrough.
-
----
-
-## Repository Structure
+## Core Architecture
 
 ```text
 trinity/
-├── pyproject.toml                       # Python 3.12 packaging, [tool.vercel] entrypoint, deps
-├── uv.lock                              # Locked Python dependencies (incl. fastapi 0.168.4, cryptography)
-├── .python-version                      # 3.12
-├── vercel.json                          # Single-origin FastAPI preset + Vite buildCommand + excludeFiles
-├── api/
-│   ├── index.py                         # FastAPI routes, security/body-limit middleware, error handlers
-│   ├── models.py                        # Pydantic v2 API contracts (offline, live, attestation)
-│   ├── service.py                       # Stateless adapter over InvestigationEngine & connectors
-│   ├── vercel_app.py                    # Single-origin ASGI entrypoint (app.frontend + /api guard)
-│   └── requirements.txt                 # Aligned deployment requirements mirror
-├── src/trinity/
-│   ├── connectors/                      # Abstract ReadOnlyConnector & IncidentBundleConnector
-│   ├── domain/                          # Models, EvidenceLedger, TraceRecorder, analysis contracts
-│   ├── engine/                          # signals, detector, hypotheses, planner, timeline, verification, replay, reporting, runner
-│   ├── infrastructure/                  # filesystem_bundle, live_snapshot_connector, prometheus_connector
-│   └── security/                        # redaction, signing (Ed25519ReportSigner)
+├── pyproject.toml                       # Python 3.12 package, CLI entry point, tooling config
+├── .env.example                         # Safe environment variable placeholders
 ├── demo/
-│   ├── incident_bundles/                # 7 portable synthetic incident bundles
-│   └── live/                            # Docker Compose demo_service + Prometheus + fault/startup scripts
-├── frontend/                            # React 19 + TypeScript + Vite + Tailwind v4 workspace UI
-└── tests/                               # Engine, security, bundle, API, live, Prometheus & Ed25519 tests
+│   ├── generate_bundles.py              # Standalone synthetic fixture generator (separate from engine)
+│   └── incident_bundles/                # 7 clearly labeled synthetic portable bundles
+├── src/trinity/
+│   ├── __init__.py                      # Public package exports (__version__ = "0.3.0")
+│   ├── cli.py                           # `trinity investigate` CLI entry point
+│   ├── domain/
+│   │   ├── _utils.py                    # UTC validation & canonical JSON SHA-256 hashing
+│   │   ├── models.py                    # IncidentSignal, Evidence, Hypothesis, InvestigationStep,
+│   │   │                                # RootCauseDiagnosis, IncidentReport, Provenance
+│   │   ├── ledger.py                    # Append-only, redacted, entry-sealed EvidenceLedger
+│   │   ├── trace.py                     # InvestigationTrace, TraceEvent, ToolInvocationRecord, TraceRecorder
+│   │   └── analysis.py                  # Detection, budget, action, timeline, blast-radius, counterfactual,
+│   │                                    # replay, and InvestigationOutcome models
+│   ├── security/
+│   │   └── redaction.py                 # SecretRedactor & untrusted-data framing utilities
+│   ├── connectors/
+│   │   ├── base.py                      # Abstract strictly read-only ReadOnlyConnector interface
+│   │   └── bundle.py                    # Abstract IncidentBundleConnector & BundleManifest models
+│   ├── infrastructure/
+│   │   └── filesystem_bundle.py         # Concrete read-only FilesystemIncidentBundleConnector
+│   └── engine/
+│       ├── signals.py                   # Generic evidence feature extractor (no scenario hardcoding)
+│       ├── detector.py                  # Abnormal incident / false-alarm / insufficient-evidence detector
+│       ├── hypotheses.py                # Competing hypothesis generation & transparent scoring
+│       ├── planner.py                   # Adaptive info-gain/cost planner with hard budgets
+│       ├── timeline.py                  # Causal timeline ordering & blast-radius assessment
+│       ├── verification.py              # Counterfactual verification & falsification criteria
+│       ├── replay.py                    # ForensicReplayer trace verification & reconstruction
+│       ├── reporting.py                 # JSON and Markdown report formatters
+│       └── runner.py                    # Integrated InvestigationEngine workflow
+└── tests/                               # Unit, security-regression, integration, and E2E tests
 ```
 
 ---
 
-## Vercel Deployment
+## Investigation Workflow
 
-Single-origin deployment uses the GA Vercel FastAPI preset (`vercel.json` + `[tool.vercel] entrypoint = "api.vercel_app:app"`):
-
-1. Import `https://github.com/Saicharan-bit1616/trinity` in Vercel with **`main`** set as Production Branch.
-2. Deploy branch **`vercel-preview`** first as a **Preview** deployment.
-3. `vercel.json` builds `frontend/dist` (`npm --prefix frontend ci && npm --prefix frontend run build`) and serves both the SPA and `/api/*` through `api/vercel_app.py` (with `_ApiNotFoundGuardMiddleware` ensuring unknown `/api/*` routes return JSON `404`).
-4. Optional server env vars: `TRINITY_PROMETHEUS_URL` (for live Prometheus; omit on cloud previews to use the offline bundles cleanly) and `TRINITY_SIGNING_PRIVATE_KEY_B64` (32-byte raw Ed25519 seed, base64-encoded).
+1. **Load & validate bundle (read-only):** `FilesystemIncidentBundleConnector` validates `manifest.json` (RFC 8259 strict JSON), rejects traversal/absolute/Windows/UNC/dot/control-char paths, blocks escaping symlinks, enforces `BundleLimits`, and verifies artifact `size_bytes` and SHA-256 checksums before returning bytes.
+2. **Untrusted ingestion & redaction:** All signals and artifacts are forced to `TrustLevel.UNTRUSTED`, stripped of control/bidi spoofing characters, redacted via `SecretRedactor`, and recorded in the append-only, sealed `EvidenceLedger`.
+3. **Incident detection:** `IncidentDetector` classifies `confirmed_incident`, `possible_anomaly`, `no_incident_detected` (false alarm), or `insufficient_evidence` from observed features.
+4. **Adaptive evidence-gathering loop:** `AdaptivePlanner` prioritizes the next highest information-gain/cost read-only artifact action based on unseen source categories and unresolved hypothesis gaps. It stops cleanly on `sufficient_evidence`, `no_incident_detected`, `no_more_actions`, `information_saturated`, or budget exhaustion (`max_steps`, `max_tool_calls`, `max_seconds`).
+5. **Competing hypotheses:** `HypothesisEngine` maintains competing hypotheses across active failure domains (plus `unknown`), tracking strictly disjoint `supporting_evidence_ids`, `refuting_evidence_ids`, and `inconclusive_evidence_ids`.
+6. **Counterfactual verification:** `CounterfactualVerifier` checks temporal precedence, contradictions, alternative-explanation margin, and multi-source corroboration (penalizing correlation-only or single-source claims) and emits explicit falsification criteria.
+7. **Causal timeline & blast radius:** `TimelineBuilder` separates observed facts (`is_observed_fact=True`) from inferred causal links (`inferred=True`) and distinguishes directly affected, observed downstream, and potentially exposed components.
+8. **Forensic replay:** `InvestigationEngine` records every step, selection rationale, tool invocation, hypothesis transition, termination reason, and resource usage in `InvestigationTrace`, and computes a canonical SHA-256 `reproducibility_digest`. `ForensicReplayer` independently verifies and reconstructs runs from recorded traces.
 
 ---
 
-## Testing & Validation
+## Evidence & Confidence Methodology
+
+- **No fabricated or dangling references:** `IncidentReport` enforces referential integrity across all cited evidence and hypothesis IDs; `EvidenceLedger` verifies content hashes and full-entry canonical seals.
+- **Deterministic confidence bounds:** Hypotheses start from a conservative prior (`0.20`), gain bounded bonuses for independent source diversity, signal strength, and change-before-symptom precedence, and incur penalties for contradictions, missing discriminating sources, correlation-only changes, and failed counterfactual checks. Scores are capped in `[0.05, 0.92]`.
+- **Honest diagnosis statuses:**
+  - `confirmed_likely`: confidence `>= 0.72`, margin `>= 0.18`, non-empty supporting evidence, no failed counterfactual checks.
+  - `probable`: confidence `>= 0.50`, margin `>= 0.10`, non-empty supporting evidence, no fatal contradictions.
+  - `inconclusive`: competing explanations remain too close or verification failed.
+  - `insufficient_evidence`: sparse telemetry, unknown domain, or confirmed false alarm (`no_incident_detected`).
+
+---
+
+## Synthetic Demo Scenarios
+
+Generated independently by `demo/generate_bundles.py` (all data is **synthetic**; no bundle contains precomputed root-cause diagnoses):
+
+| Bundle | Failure Class |
+| --- | --- |
+| `demo/incident_bundles/data_pipeline_failure` | Missing upstream partition & retry exhaustion in ETL DAG (also includes prompt-injection text in logs) |
+| `demo/incident_bundles/schema_contract_mismatch` | Producer contract change renaming/retyping a required column |
+| `demo/incident_bundles/sql_transformation_defect` | SQL join fanout causing duplicate keys & row-count inflation |
+| `demo/incident_bundles/auth_permission_failure` | IAM scope removal causing HTTP 403 denials (includes synthetic secrets to verify redaction) |
+| `demo/incident_bundles/api_dependency_rate_limit` | External API throttling (`HTTP 429`) & upstream circuit breaker open |
+| `demo/incident_bundles/infra_config_degradation` | Config limit reduction causing `OOMKilled` and connection pool exhaustion |
+| `demo/incident_bundles/ambiguous_insufficient_evidence` | Sparse, incomplete telemetry expected to return `insufficient_evidence` |
+
+Regenerate synthetic bundles:
 
 ```bash
-# Python
-uv lock --check
-.venv/bin/pytest -q
-.venv/bin/ruff check src api tests
-.venv/bin/mypy src api
-
-# Frontend
-npm --prefix frontend run typecheck
-npm --prefix frontend run lint
-npm --prefix frontend run test
-npm --prefix frontend run build
+.venv/bin/python demo/generate_bundles.py
 ```
-
-Verified results:
-- **Python (`pytest`):** `134 passed, 1 warning` (`StarletteDeprecationWarning`)
-- **Lint (`ruff check src api tests`):** `All checks passed!`
-- **Typecheck (`mypy src api`, strict):** `Success: no issues found in 33 source files`
-- **Frontend (`vitest` / `tsc` / `eslint` / `vite build`):** `17 passed (17)` files, `103 passed (103)` tests; clean typecheck, lint, and production build (`2.66s`)
-- **Live Docker E2E (`demo/live/`):** Verified `baseline` (`no_incident_detected`), `auth_spike` (`confirmed_incident` → `hyp-auth_permission`), Ed25519 valid + tamper detection (`diagnosis_sha256 mismatch`), `unknown_anomaly` (`insufficient_evidence` → `hyp-unknown`), and `clear_faults` recovery against real Prometheus `v3.2.1`.
 
 ---
 
-## Honest Limitations & License
+## Portable Incident Bundle Format
 
-- Heuristic confidence scores (`[0.05, 0.92]`) are deterministic rankings, not calibrated probabilities.
-- Level 2 remediation execution and human-approval gates remain planned; TRACEFORGE is strictly read-only.
-- Secret redaction is pattern/key-based defense-in-depth and cannot guarantee detection of arbitrary custom secret formats.
-- Ed25519 attestation proves integrity under the signing key; trusted signer identity requires out-of-band public-key pinning.
-- No `LICENSE` file is currently present in this repository.
+```text
+<bundle_root>/
+├── manifest.json          # Required RFC 8259 JSON matching BundleManifest
+├── signal.json            # Optional IncidentSignal JSON (or declared with kind="signal")
+├── logs/
+├── metrics/
+├── metadata/
+├── config/
+├── execution_history/
+└── git/
+```
 
-<div align="center">
-  <sub>TRACEFORGE (internal package: <code>trinity v0.3.0</code>) &middot; Shaastra 2027 IITM FedEx SMART Center Hackathon</sub>
-</div>
+Symlinks escaping the canonical bundle root are rejected (`BundlePathEscapeError`). Symlinks resolving to a regular file inside the canonical bundle root are permitted, recorded in `metadata["accessed_via_symlink"]` / `metadata["resolved_relative_path"]`, and verified against declared `size_bytes` and `sha256`.
+
+---
+
+## Installation & CLI Usage
+
+Install in editable mode with dev dependencies:
+
+```bash
+.venv/bin/pip install -e ".[dev]"
+```
+
+Run an investigation (prints Markdown report and saves redacted trace under `./traces/`):
+
+```bash
+.venv/bin/trinity investigate demo/incident_bundles/auth_permission_failure
+```
+
+Write machine-readable JSON, Markdown report, and redacted forensic trace to a chosen directory (outside the bundle):
+
+```bash
+.venv/bin/trinity investigate demo/incident_bundles/sql_transformation_defect \
+  --format json \
+  --output-dir ./artifacts/sql-run
+```
+
+Enforce tighter budgets:
+
+```bash
+.venv/bin/trinity investigate demo/incident_bundles/data_pipeline_failure \
+  --max-steps 4 \
+  --max-tool-calls 5 \
+  --max-seconds 5.0
+```
+
+Additional CLI flags:
+- `--trace-dir PATH`: Directory for redacted forensic trace output when `--output-dir` is omitted (default: `./traces`). Refuses paths inside the source bundle directory.
+- `--no-trace-file`: Skip writing the redacted forensic trace JSON file to disk (useful for dry runs or stdout-only piping).
+
+Note on forensic replay: `ForensicReplayer` is currently available through the **Python API** (`from trinity.engine import ForensicReplayer`) and runs automatically inside `trinity investigate`; there is no standalone `trinity replay` CLI subcommand yet.
+
+CLI exit codes:
+- `0`: Completed with `confirmed_likely`, `probable`, or `no_incident_detected`.
+- `2`: Completed honestly with `inconclusive` or `insufficient_evidence`.
+- `1`: Bundle validation, integrity, replay, or runtime error.
+
+### Level 1 Hackathon Demo
+
+See the [Level 1 Demo Runbook](docs/LEVEL1_DEMO_RUNBOOK.md) for the three selected demonstration scenarios (`auth_permission_failure`, `data_pipeline_failure`, `ambiguous_insufficient_evidence`), exact commands, expected outputs, replay checks, and suggested live presentation sequence.
+
+---
+
+## Reproducibility
+
+- **Semantic reproducibility:** Investigation decisions, detection status, diagnosis status, leading/competing hypotheses, supporting and refuting evidence IDs, confidence scores, step ordering, and termination reasons remain consistent across repeated runs on the same bundle.
+- **Exact digest reproducibility:** Live CLI runs include wall-clock UTC timestamps and `time.monotonic()` execution durations (`duration_ms`, `elapsed_ms`), so `reproducibility_digest` can differ between separate CLI invocations. Fixed-clock deterministic digest equality is covered in unit tests for `EvidenceLedger` (`tests/test_ledger.py`) and `TraceRecorder` (`tests/test_trace.py`).
+
+---
+
+## Verification Commands
+
+```bash
+.venv/bin/pytest -q
+.venv/bin/ruff check src tests
+.venv/bin/mypy src tests
+```
+
+---
+
+## Known Limitations
+
+- **Deterministic heuristic engine (no LLM yet):** Signal extraction and hypothesis scoring rely on structured parsing, metric thresholds, and domain-pattern evidence extractors. Novel phrasing or deeply obfuscated multi-hop defects without recognizable indicators fall back honestly to `unknown` / `insufficient_evidence`.
+- **Single-node local bundle input only:** Live connectors (Prometheus, Loki, GitHub, cloud APIs) are not implemented yet.
+- **Forensic replay is API-only:** `ForensicReplayer` runs automatically during `trinity investigate` and can be invoked from Python, but there is no standalone `trinity replay` CLI subcommand yet.
+- **No cryptographic prompt-injection guarantee:** Delimiter framing in `wrap_untrusted_data` is defense-in-depth only; security relies on zero shell/write tool access and deterministic execution.
+- **Secret redaction is not complete PII protection:** Pattern- and key-based masking cannot catch arbitrary custom formats, encoded/split secrets, or general PII.
+- **Non-UTF-8 binary artifacts rejected:** Artifacts must be valid UTF-8 text/JSON.
+- **TOCTOU window on intermediate symlink swaps:** `O_NOFOLLOW` protects the final opened file; full race-free traversal requires OS-level `openat` + `RESOLVE_BENEATH` on Linux.
+- **In-memory ledger seals only:** Tamper detection protects against in-process mutation and replayed snapshot tampering, not external signing or WORM storage.
+- **No dependency lockfile yet:** `pyproject.toml` bounds `pydantic>=2.7,<3.0`.

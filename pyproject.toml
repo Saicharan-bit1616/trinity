@@ -9,9 +9,6 @@ description = "Evidence-first autonomous incident investigation framework"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "cryptography>=43,<49",
-    "fastapi>=0.168.4,<1.0",
-    "httpx>=0.27,<1.0",
     "pydantic>=2.7,<3.0",
 ]
 
@@ -19,9 +16,6 @@ dependencies = [
 trinity = "trinity.cli:main"
 
 [project.optional-dependencies]
-api = [
-    "uvicorn>=0.30,<1.0",
-]
 dev = [
     "mypy>=1.11",
     "pytest>=8.0",
@@ -51,6 +45,3 @@ warn_return_any = true
 disallow_untyped_defs = true
 plugins = ["pydantic.mypy"]
 files = ["src", "tests"]
-
-[tool.vercel]
-entrypoint = "api.vercel_app:app"

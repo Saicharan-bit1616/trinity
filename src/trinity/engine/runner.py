@@ -439,17 +439,6 @@ class InvestigationEngine:
         )
 
         ledger.assert_integrity()
-        if diagnosis.root_cause_statement is not None:
-            if not diagnosis.supporting_evidence_ids:
-                raise AssertionError(
-                    "Root-cause claim must cite at least one supporting evidence ID."
-                )
-            ledger_ids = {ev.evidence_id for ev in all_evidence}
-            missing_cited = sorted(set(diagnosis.supporting_evidence_ids) - ledger_ids)
-            if missing_cited:
-                raise AssertionError(
-                    f"Root-cause claim references missing ledger evidence IDs: {missing_cited}"
-                )
         elapsed_ms = round((time.monotonic() - wall_start) * 1000.0, 2)
         resource_usage = ResourceUsage(
             steps_executed=steps_executed,

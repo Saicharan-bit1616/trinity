@@ -37,11 +37,6 @@ traces/
 
 # Node (for future UI)
 node_modules/
-frontend/dist/
-frontend/.vite/
-
-# Deployment metadata
-.vercel/
 
 # IDE & OS
 .vscode/
