@@ -1,196 +1,220 @@
 <div align="center">
 
-<h1>TRACEFORGE</h1>
+# TRACEFORGE
 
-<h3>Evidence-First Autonomous Incident Investigation Framework</h3>
+### Evidence-First Autonomous Incident Investigation Framework
 
-<p><strong>Don't guess. Investigate. Prove.</strong></p>
+**Don't guess. Investigate. Prove.**
 
-<p>
-  <em>Built for the Shaastra 2027 IITM FedEx SMART Center Hackathon</em>
-</p>
+Built for the **Shaastra 2027 · IITM FedEx SMART Center Hackathon**
 
-<p>
-  <img src="https://img.shields.io/badge/release-v0.3.0-211f1b?style=for-the-badge&labelColor=5c5850&color=b44e2b" alt="Release v0.3.0" />
-  <img src="https://img.shields.io/badge/python-3.12%2B-211f1b?style=for-the-badge&labelColor=5c5850&color=3f6b4b" alt="Python 3.12+" />
-  <img src="https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-211f1b?style=for-the-badge&labelColor=5c5850&color=963f22" alt="React 19 + Vite" />
-  <img src="https://img.shields.io/badge/mode-read--only-211f1b?style=for-the-badge&labelColor=5c5850&color=3f6b4b" alt="Read-Only Mode" />
-</p>
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20TRACEFORGE-b44e2b?style=for-the-badge)](https://trinity-me7k31o7k-teamhydera.vercel.app)
+![Release](https://img.shields.io/badge/release-v0.3.0-211f1b?style=for-the-badge)
+![Python](https://img.shields.io/badge/python-3.12%2B-3f6b4b?style=for-the-badge)
+![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-963f22?style=for-the-badge)
+![Safety](https://img.shields.io/badge/investigation-read--only-3f6b4b?style=for-the-badge)
 
-<p>
-  <a href="#quickstart">Quickstart</a> &middot;
-  <a href="#live-prometheus-demo">Live Prometheus Demo</a> &middot;
-  <a href="#api-reference">API Reference</a> &middot;
-  <a href="#cryptographic-attestation-vs-replay">Verification & Signing</a> &middot;
-  <a href="#vercel-deployment">Vercel Deployment</a>
-</p>
+[Live Demo](https://trinity-me7k31o7k-teamhydera.vercel.app) · [Quickstart](#quickstart) · [Live Prometheus Demo](#live-prometheus-demo) · [API Reference](#api-reference) · [Attestation](#cryptographic-attestation) · [Limitations](#honest-limitations)
 
 </div>
 
 ---
 
-> **Naming note:** The displayed web product identity is **TRACEFORGE**. The repository URL, Python package (`src/trinity/`), CLI binary (`trinity`), and scenario IDs retain the original internal identifier `trinity` for backward compatibility.
+> **Naming:** The web product is branded **TRACEFORGE**. The repository, Python package (`src/trinity/`), CLI command (`trinity`), and some API identifiers retain the original internal name for compatibility.
 
-## Overview
+## The problem
 
-TRACEFORGE replaces guesswork during incident triage with an **auditable, strictly read-only, evidence-first investigation pipeline**:
+An alert tells an operator that something looks wrong. It rarely explains **what failed, where it failed, why it may have failed, and which evidence supports that conclusion**.
 
-1. **Genuine live observability (Prometheus):** Connects read-only to a server-configured Prometheus instance, compares recent vs baseline windows using allowlisted PromQL templates (no raw client PromQL, no SSRF URLs), and normalizes scraped metrics into untrusted, provenance-backed evidence records.
-2. **Generalized investigation (no scenario-ID coupling):** Investigates both the **7 portable offline incident bundles** and **arbitrary unseen live/custom evidence** without requiring a predefined scenario ID. Unknown anomalies are preserved with exact metric/component summaries and honestly return `insufficient_evidence` when causation cannot be justified.
-3. **Evidence-backed root-cause claims & counterfactual checks:** Enforces referential integrity across every diagnosis, hypothesis, and step. A non-null `root_cause_statement` is rejected if `supporting_evidence_ids` is empty or references missing ledger entries.
-4. **Full-report Ed25519 attestation:** Signs the entire semantic outcome (signal, diagnosis, root-cause claim, confidence, supporting/contradicting evidence IDs, full evidence ledger entries including summaries/metadata/provenance, hypotheses, counterfactual checks, timeline, blast radius, and trace digest) with **Ed25519**.
-5. **Interactive warm-paper web workspace:** React 19 + TypeScript + Vite frontend featuring the 14-node draggable investigation workflow canvas, `ContextMeter` real-budget breakdown, `StaggeredMenu`, `FloatingLines` hero shader, `TargetCursor`, and full-stack FastAPI single-origin hosting.
+TRACEFORGE turns an abnormal signal into a structured, inspectable investigation. It collects provenance-backed evidence, evaluates competing hypotheses, records its reasoning trace, and produces an evidence-linked diagnosis — while remaining read-only.
 
----
+## What TRACEFORGE does
 
-## Live Prometheus Demo
+1. **Observe and detect.** Accepts an incident signal from a portable incident bundle, custom evidence, or a server-configured Prometheus connector.
+2. **Collect evidence.** Normalizes alerts, logs, metrics, configuration and Git records into a provenance-aware evidence ledger. Inputs are treated as untrusted data.
+3. **Investigate.** Uses an adaptive, evidence-gathering workflow to test competing hypotheses and identify evidence gaps or contradictions.
+4. **Diagnose.** Produces a root-cause assessment with supporting evidence references, a heuristic confidence score, timeline and blast-radius information. Unsupported conclusions are rejected; insufficient evidence is reported honestly.
+5. **Verify.** Records a replayable trace and supports Ed25519 attestation over the full semantic investigation report.
 
-Requires Docker and Docker Compose (tested with Docker `29.10.2` and Compose `5.8.1`). No Loki, Grafana, or external cloud accounts are required.
+The current engine is deterministic and evidence-driven; it does **not** rely on an LLM to invent a diagnosis. Confidence values are heuristic rankings, not calibrated probabilities.
 
-```bash
-# 1. Start the instrumented demo service (127.0.0.1:8080) and Prometheus (127.0.0.1:9090)
-./demo/live/start_demo.sh
+## Architecture at a glance
 
-# 2. Start the TRACEFORGE FastAPI backend pointing at Prometheus
-TRINITY_PROMETHEUS_URL=http://127.0.0.1:9090 \
-  .venv/bin/uvicorn api.index:app --host 127.0.0.1 --port 8000
-
-# 3. Start the Vite frontend (proxies /api -> 127.0.0.1:8000)
-npm --prefix frontend run dev -- --host 127.0.0.1
+```mermaid
+flowchart LR
+    A[Abnormal signal] --> B[Read-only connectors]
+    B --> C[Evidence ledger]
+    C --> D[Adaptive investigation planner]
+    D --> E[Hypothesis generation]
+    E --> F[Evidence and counterfactual checks]
+    F -->|More evidence needed| D
+    F --> G[Root-cause diagnosis]
+    G --> H[Trace and report]
+    H --> I[Ed25519 attestation]
+    style A fill:#f5e8df,stroke:#b44e2b,color:#211f1b
+    style G fill:#e7efe8,stroke:#3f6b4b,color:#211f1b
 ```
 
-### Repeatable Judge Demo Sequence
+All investigation connectors are read-only. TRACEFORGE does not apply fixes or mutate the systems it investigates.
+
+## Live application
+
+**[Open the deployed TRACEFORGE application](https://trinity-me7k31o7k-teamhydera.vercel.app)**
+
+The hosted application runs the portable offline scenario bundles. The Prometheus-backed live integration is demonstrated separately using a local Docker Compose environment; the local Prometheus service is not exposed to the Vercel deployment.
+
+## Quickstart
+
+### Requirements
+
+- Python 3.12+
+- Node.js and npm
+- `uv` for Python dependency management
+
+### Run the full application locally
 
 ```bash
-# Baseline (healthy) -> returns no_incident_detected / insufficient_evidence
-curl -sS -X POST http://127.0.0.1:8000/api/investigate/live \
-  -H "Content-Type: application/json" \
-  -d '{"service":"orders-api","lookback_minutes":2,"baseline_minutes":5}'
-
-# Inject real auth failure spike (401/403 + auth_failure counter)
-./demo/live/inject_fault.sh auth_spike
-
-# Inject rate-limit or infra saturation faults
-./demo/live/inject_fault.sh rate_limit_spike
-./demo/live/inject_fault.sh infra_saturation
-
-# Inject an unseen custom metric divergence -> returns insufficient_evidence (hyp-unknown)
-./demo/live/inject_fault.sh unknown_anomaly
-
-# Recover / reset all fault toggles
-./demo/live/inject_fault.sh clear_faults
-
-# Stop containers after the demo
-docker compose -f demo/live/docker-compose.yml down -v
-```
-
-**Fallback path:** When `TRINITY_PROMETHEUS_URL` is unset or unreachable (e.g., on Vercel Preview without a reachable Prometheus server), `GET /api/live/status` reports `configured: false` / `reachable: false` with `fallback: "offline_bundles"`, `POST /api/investigate/live` returns HTTP `503 connector_unavailable`, and all seven portable offline demo bundles remain fully interactive.
-
----
-
-## Quickstart (Local Full Stack & CLI)
-
-```bash
-# Python 3.12+ dependencies (locked via uv.lock)
+# Python dependencies
 uv sync --locked --extra api --extra dev --python 3.12
 
 # Frontend dependencies
 npm --prefix frontend ci
 
-# CLI investigation over an offline bundle
-.venv/bin/trinity investigate demo/incident_bundles/auth_permission_failure
-
-# Single-origin production preview (FastAPI serves built frontend/dist + /api/*)
+# Build the frontend
 npm --prefix frontend run build
+
+# Start the single-origin FastAPI application
 .venv/bin/uvicorn api.vercel_app:app --host 127.0.0.1 --port 8000
 ```
 
----
+Open `http://127.0.0.1:8000`.
 
-## API Reference
+### Run an offline CLI investigation
 
-All endpoints run read-only with a `2 MiB` body cap, JSON nesting depth cap (`32`), RFC 9112 framing checks, and security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Request-ID`, `Cache-Control: no-store` on `/api/*`).
+```bash
+.venv/bin/trinity investigate demo/incident_bundles/auth_permission_failure
+```
 
-| Method & Path | Purpose |
-| --- | --- |
-| `GET /api/health` | Liveness check returning `status`, `engine_version`, `api_version` |
-| `GET /api/scenarios` | Lists the 7 allowlisted offline demo bundles (no precomputed diagnoses) |
-| `GET /api/scenarios/{bundle_id}/manifest` | Returns validated manifest metadata without host filesystem paths |
-| `POST /api/investigate` | Runs `InvestigationEngine` on one of the 7 allowlisted offline scenarios |
-| `POST /api/replay` | Replays and checks trace consistency (`report_fully_authenticated` is always `false` for unsigned replay) |
-| `GET /api/live/status` | Reports whether server-configured Prometheus is reachable (`fallback: "offline_bundles"`) |
-| `POST /api/investigate/live` | Scrapes server-configured Prometheus read-only (no arbitrary URL or raw PromQL accepted), runs investigation, returns Ed25519 attestation |
-| `POST /api/investigate/evidence` | Generalized investigation over caller-supplied `IncidentSignal` + normalized `ConnectorRecord` items (max 50 records) |
-| `POST /api/verify-attestation` | Verifies Ed25519 signature and all canonical semantic digests over an outcome |
+## Live Prometheus demo
 
----
+This reproducible local demo runs an instrumented service and Prometheus. It requires Docker and Docker Compose. No Grafana, Loki, or external cloud account is required.
 
-## Cryptographic Attestation vs Replay
+```bash
+# 1. Start the demo service and Prometheus
+./demo/live/start_demo.sh
 
-| Mechanism | What it verifies | Limitation |
-| --- | --- | --- |
-| **Unsigned Replay (`POST /api/replay`)** | `config_sha256`, `read_only=True`, `termination_reason`, `trace_id`, `reproducibility_digest`, evidence presence, and `ev.content_sha256` | **`report_fully_authenticated: false`**. Does not authenticate `diagnosis` narrative, `confidence`, `hypotheses`, `ev.summary`/`metadata`/`provenance`. Anyone editing both trace and report can recompute SHA-256. |
-| **Ed25519 Attestation (`POST /api/verify-attestation`)** | Cryptographic signature + canonical SHA-256 bindings over `signal`, full `diagnosis` (incl. `root_cause_statement`, `confidence`, evidence IDs), `hypotheses`, full `evidence` ledger entries, `counterfactuals`, `timeline`, `blast_radius`, `termination_reason`, and `trace_digest` | Signature validity proves integrity under `key_id`. **Signer identity trust** requires pinning `trusted_public_key_b64` out-of-band (`key_trust: "caller_pinned"`). Unpinned keys report `embedded_untrusted_key`. Set `TRINITY_SIGNING_PRIVATE_KEY_B64` for persistent server signing keys; otherwise an ephemeral per-process keypair is generated (`ephemeral_local_key`). |
+# 2. Start the API with the local Prometheus endpoint
+TRINITY_PROMETHEUS_URL=http://127.0.0.1:9090 \
+  .venv/bin/uvicorn api.index:app --host 127.0.0.1 --port 8000
 
----
+# 3. Start the frontend in another terminal
+npm --prefix frontend run dev -- --host 127.0.0.1
+```
 
-## Seven Offline Demo Scenarios
+### Repeatable fault-injection walkthrough
 
-| Bundle ID | Failure Class | Detection | Diagnosis | Leading Hypothesis | Conf. |
-| --- | --- | --- | --- | --- | :---: |
-| `data_pipeline_failure` | Data pipeline failure *(+ prompt injection)* | `confirmed_incident` | `confirmed_likely` | `hyp-data_pipeline` | `0.80` |
-| `schema_contract_mismatch` | Schema / contract mismatch | `confirmed_incident` | `confirmed_likely` | `hyp-schema_contract` | `0.92` |
-| `sql_transformation_defect` | SQL join-fanout defect | `confirmed_incident` | `confirmed_likely` | `hyp-sql_transformation` | `0.92` |
-| `auth_permission_failure` | IAM / permission denial *(+ synthetic secrets)* | `confirmed_incident` | `confirmed_likely` | `hyp-auth_permission` | `0.92` |
-| `api_dependency_rate_limit` | External API throttling (`HTTP 429`) | `confirmed_incident` | `confirmed_likely` | `hyp-api_dependency` | `0.92` |
-| `infra_config_degradation` | Config / resource saturation (`OOMKilled`) | `confirmed_incident` | `confirmed_likely` | `hyp-infra_config` | `0.92` |
-| `ambiguous_insufficient_evidence` | Incomplete / ambiguous telemetry | `possible_anomaly` | `insufficient_evidence` | `hyp-unknown` | `0.31` |
+```bash
+# Healthy baseline
+curl -sS -X POST http://127.0.0.1:8000/api/investigate/live \
+  -H "Content-Type: application/json" \
+  -d '{"service":"orders-api","lookback_minutes":2,"baseline_minutes":5}'
 
-See **[docs/LEVEL1_DEMO_RUNBOOK.md](docs/LEVEL1_DEMO_RUNBOOK.md)** for the guided offline walkthrough.
+# Trigger a real authentication failure spike
+./demo/live/inject_fault.sh auth_spike
 
----
+# Other supported faults
+./demo/live/inject_fault.sh rate_limit_spike
+./demo/live/inject_fault.sh infra_saturation
 
-## Repository Structure
+# Unknown metric anomaly: expected to preserve uncertainty
+./demo/live/inject_fault.sh unknown_anomaly
+
+# Reset the demo
+./demo/live/inject_fault.sh clear_faults
+docker compose -f demo/live/docker-compose.yml down -v
+```
+
+The Prometheus connector is strictly GET-only. It uses server-configured `TRINITY_PROMETHEUS_URL`, allowlisted PromQL templates, validated service labels, a four-second timeout and a response-size cap. Callers cannot supply arbitrary URLs or raw PromQL.
+
+When Prometheus is unset or unreachable (as on the hosted Vercel demo), `GET /api/live/status` reports the connector state and the offline scenario bundles remain available. The live investigation endpoint returns `503 connector_unavailable` when no live connector is reachable.
+
+## Investigation workflow
+
+The web workspace exposes the investigation as inspectable stages:
+
+- **Incident detection** — records the incoming signal and severity.
+- **Evidence collection** — gathers and normalizes source records.
+- **Hypothesis generation** — proposes competing explanations.
+- **Hypothesis testing** — evaluates supporting, refuting and inconclusive evidence.
+- **Root-cause diagnosis** — links claims to evidence IDs and records uncertainty.
+- **Forensic replay** — exposes the recorded trace and integrity checks.
+
+The interface also provides evidence coverage, metric comparisons, investigation progress, diagnosis and impact views. The remediation area is labelled as planned; remediation execution and approval workflows are not implemented in this release.
+
+## API reference
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | API and engine health |
+| `GET` | `/api/scenarios` | Lists the seven offline demo bundles |
+| `GET` | `/api/scenarios/{bundle_id}/manifest` | Validated scenario manifest |
+| `POST` | `/api/investigate` | Investigates an allowlisted offline scenario |
+| `POST` | `/api/replay` | Replays and checks trace consistency |
+| `GET` | `/api/live/status` | Reports Prometheus connector status |
+| `POST` | `/api/investigate/live` | Runs a read-only Prometheus investigation |
+| `POST` | `/api/investigate/evidence` | Investigates caller-supplied normalized evidence |
+| `POST` | `/api/verify-attestation` | Verifies an Ed25519 report attestation |
+
+The API applies request-body and JSON-depth limits, framing checks, and security headers. See `api/` and `docs/` for implementation details.
+
+## Seven offline demo scenarios
+
+| Scenario | Failure class | Expected diagnosis |
+|---|---|---|
+| `data_pipeline_failure` | Data pipeline failure / prompt injection test | `confirmed_likely` |
+| `schema_contract_mismatch` | Schema or contract mismatch | `confirmed_likely` |
+| `sql_transformation_defect` | SQL join-fanout defect | `confirmed_likely` |
+| `auth_permission_failure` | IAM / permission denial | `confirmed_likely` |
+| `api_dependency_rate_limit` | External API throttling (HTTP 429) | `confirmed_likely` |
+| `infra_config_degradation` | Configuration / resource saturation | `confirmed_likely` |
+| `ambiguous_insufficient_evidence` | Incomplete or ambiguous telemetry | `insufficient_evidence` |
+
+See [`docs/LEVEL1_DEMO_RUNBOOK.md`](docs/LEVEL1_DEMO_RUNBOOK.md) for a guided offline walkthrough.
+
+## Cryptographic attestation
+
+TRACEFORGE distinguishes trace replay from full-report authentication.
+
+| Mechanism | What it establishes | Important limitation |
+|---|---|---|
+| Unsigned replay (`POST /api/replay`) | Trace consistency checks, configuration digest, read-only marker, termination reason and evidence integrity fields | It does **not** authenticate the full diagnosis report; `report_fully_authenticated` remains `false`. |
+| Ed25519 attestation | Signature and canonical digests bind the signal, diagnosis, hypotheses, evidence ledger, counterfactuals, timeline, blast radius, termination reason and trace digest | A valid signature establishes integrity under a key. Signer identity requires independently pinning the trusted public key. |
+
+Set `TRINITY_SIGNING_PRIVATE_KEY_B64` to a base64-encoded 32-byte Ed25519 seed for a persistent server key. If unset, the application generates an ephemeral local keypair. An embedded public key alone is not proof of signer identity.
+
+## Repository structure
 
 ```text
 trinity/
-├── pyproject.toml                       # Python 3.12 packaging, [tool.vercel] entrypoint, deps
-├── uv.lock                              # Locked Python dependencies (incl. fastapi 0.168.4, cryptography)
-├── .python-version                      # 3.12
-├── vercel.json                          # Single-origin FastAPI preset + Vite buildCommand + excludeFiles
-├── api/
-│   ├── index.py                         # FastAPI routes, security/body-limit middleware, error handlers
-│   ├── models.py                        # Pydantic v2 API contracts (offline, live, attestation)
-│   ├── service.py                       # Stateless adapter over InvestigationEngine & connectors
-│   ├── vercel_app.py                    # Single-origin ASGI entrypoint (app.frontend + /api guard)
-│   └── requirements.txt                 # Aligned deployment requirements mirror
+├── api/                    # FastAPI routes, models, services and Vercel entrypoint
 ├── src/trinity/
-│   ├── connectors/                      # Abstract ReadOnlyConnector & IncidentBundleConnector
-│   ├── domain/                          # Models, EvidenceLedger, TraceRecorder, analysis contracts
-│   ├── engine/                          # signals, detector, hypotheses, planner, timeline, verification, replay, reporting, runner
-│   ├── infrastructure/                  # filesystem_bundle, live_snapshot_connector, prometheus_connector
-│   └── security/                        # redaction, signing (Ed25519ReportSigner)
+│   ├── connectors/         # Read-only connector abstractions
+│   ├── domain/             # Evidence ledger, models and trace contracts
+│   ├── engine/             # Detection, planning, hypotheses, diagnosis and replay
+│   ├── infrastructure/     # Bundle, live snapshot and Prometheus connectors
+│   └── security/           # Redaction and Ed25519 signing
 ├── demo/
-│   ├── incident_bundles/                # 7 portable synthetic incident bundles
-│   └── live/                            # Docker Compose demo_service + Prometheus + fault/startup scripts
-├── frontend/                            # React 19 + TypeScript + Vite + Tailwind v4 workspace UI
-└── tests/                               # Engine, security, bundle, API, live, Prometheus & Ed25519 tests
+│   ├── incident_bundles/   # Seven portable synthetic scenarios
+│   └── live/               # Docker Compose, Prometheus and fault-injection scripts
+├── frontend/               # React, TypeScript, Vite and Tailwind workspace
+├── tests/                  # Engine, API, security, live and frontend tests
+├── docs/                   # Design notes and demo runbooks
+├── pyproject.toml
+├── uv.lock
+└── vercel.json
 ```
 
----
-
-## Vercel Deployment
-
-Single-origin deployment uses the GA Vercel FastAPI preset (`vercel.json` + `[tool.vercel] entrypoint = "api.vercel_app:app"`):
-
-1. Import `https://github.com/Saicharan-bit1616/trinity` in Vercel with **`main`** set as Production Branch.
-2. Deploy branch **`vercel-preview`** first as a **Preview** deployment.
-3. `vercel.json` builds `frontend/dist` (`npm --prefix frontend ci && npm --prefix frontend run build`) and serves both the SPA and `/api/*` through `api/vercel_app.py` (with `_ApiNotFoundGuardMiddleware` ensuring unknown `/api/*` routes return JSON `404`).
-4. Optional server env vars: `TRINITY_PROMETHEUS_URL` (for live Prometheus; omit on cloud previews to use the offline bundles cleanly) and `TRINITY_SIGNING_PRIVATE_KEY_B64` (32-byte raw Ed25519 seed, base64-encoded).
-
----
-
-## Testing & Validation
+## Testing and validation
 
 ```bash
 # Python
@@ -206,23 +230,38 @@ npm --prefix frontend run test
 npm --prefix frontend run build
 ```
 
-Verified results:
-- **Python (`pytest`):** `134 passed, 1 warning` (`StarletteDeprecationWarning`)
-- **Lint (`ruff check src api tests`):** `All checks passed!`
-- **Typecheck (`mypy src api`, strict):** `Success: no issues found in 33 source files`
-- **Frontend (`vitest` / `tsc` / `eslint` / `vite build`):** `17 passed (17)` files, `103 passed (103)` tests; clean typecheck, lint, and production build (`2.66s`)
-- **Live Docker E2E (`demo/live/`):** Verified `baseline` (`no_incident_detected`), `auth_spike` (`confirmed_incident` → `hyp-auth_permission`), Ed25519 valid + tamper detection (`diagnosis_sha256 mismatch`), `unknown_anomaly` (`insufficient_evidence` → `hyp-unknown`), and `clear_faults` recovery against real Prometheus `v3.2.1`.
+Latest recorded validation for this release:
+
+- **Python:** 134 tests passed (one Starlette deprecation warning).
+- **Ruff:** all checks passed.
+- **Mypy:** no issues in 33 source files.
+- **Frontend:** 103 tests passed across 17 test files; typecheck, lint and production build passed.
+- **Live Docker E2E:** baseline, authentication spike, unknown anomaly, recovery, valid attestation and tamper detection were exercised against Prometheus v3.2.1.
+
+## Vercel deployment
+
+The project uses the Vercel FastAPI preset and a single-origin ASGI application:
+
+- `vercel.json` defines the deployment build.
+- `api/vercel_app.py` serves the built frontend and API from one origin.
+- Keep `main` as the Production Branch. Pushes to the configured production branch create Production deployments; other branches can be deployed as Preview deployments.
+- Do not set `TRINITY_PROMETHEUS_URL` on Vercel unless the Prometheus service is intentionally reachable from the deployment environment. The local demo Prometheus instance is not publicly exposed.
+- `TRINITY_SIGNING_PRIVATE_KEY_B64` is optional; configure a securely managed persistent key if stable server signing identity is required.
+
+The current hosted demo is available at **[trinity-me7k31o7k-teamhydera.vercel.app](https://trinity-me7k31o7k-teamhydera.vercel.app)**.
+
+## Honest limitations
+
+- The seven bundled incidents are synthetic demonstration data, not production incident telemetry.
+- Heuristic confidence scores are deterministic rankings, not calibrated probabilities.
+- The Prometheus integration is a local, read-only prototype connector; no production third-party observability provider is configured in the hosted demo.
+- Secret redaction uses pattern/key-based defense in depth and cannot guarantee detection of every custom secret format.
+- Ed25519 proves report integrity under the signing key; signer identity requires out-of-band public-key pinning.
+- Level 2 remediation planning, approval packages and remediation execution are not implemented in this release. TRACEFORGE remains read-only.
+- No `LICENSE` file is currently present in this repository.
 
 ---
 
-## Honest Limitations & License
-
-- Heuristic confidence scores (`[0.05, 0.92]`) are deterministic rankings, not calibrated probabilities.
-- Level 2 remediation execution and human-approval gates remain planned; TRACEFORGE is strictly read-only.
-- Secret redaction is pattern/key-based defense-in-depth and cannot guarantee detection of arbitrary custom secret formats.
-- Ed25519 attestation proves integrity under the signing key; trusted signer identity requires out-of-band public-key pinning.
-- No `LICENSE` file is currently present in this repository.
-
 <div align="center">
-  <sub>TRACEFORGE (internal package: <code>trinity v0.3.0</code>) &middot; Shaastra 2027 IITM FedEx SMART Center Hackathon</sub>
+<sub>TRACEFORGE · internal package: trinity v0.3.0 · Shaastra 2027 IITM FedEx SMART Center Hackathon</sub>
 </div>
