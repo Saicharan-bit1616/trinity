@@ -3,30 +3,16 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRight, FileBox, FolderSearch, RefreshCw, Search, X } from "lucide-react";
 
 import { ManifestPreviewDrawer } from "../components/scenarios";
+import { LivePrometheusStrip } from "../components/scenarios/LivePrometheusStrip";
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorBanner,
   Skeleton,
-  type BadgeTone,
 } from "../components/ui";
 import { deriveConfidenceBand, formatIdentifierLabel } from "../lib";
 import { useInvestigation } from "../state";
-
-function healthBadgeMeta(status: "checking" | "connected" | "disconnected"): {
-  tone: BadgeTone;
-  label: string;
-} {
-  if (status === "connected") {
-    return { tone: "verified", label: "Backend connected" };
-  }
-  if (status === "disconnected") {
-    return { tone: "danger", label: "Backend disconnected" };
-  }
-  return { tone: "warning", label: "Checking backend…" };
-}
 
 export function ScenariosPage() {
   const navigate = useNavigate();
@@ -98,64 +84,107 @@ export function ScenariosPage() {
     navigate(`/investigate/${encodeURIComponent(scenarioId)}/progress`);
   };
 
-  const healthMeta = healthBadgeMeta(health.status);
+  const investigatedCount = allScenarios.filter(
+    (s) => state.investigationsById[s.scenario_id]?.status === "completed",
+  ).length;
+  const totalArtifacts = allScenarios.reduce((sum, s) => sum + s.artifact_count, 0);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl">
-            Investigation Scenarios
-          </h1>
-          <p className="mt-1.5 text-sm leading-6 text-text-secondary">
-            Synthetic, reproducible incident bundles used to explore TRINITY. Inspect a bundle
-            manifest first or launch a real read-only investigation through the backend engine.
-          </p>
+      {/* Header + inline real-data metrics bar */}
+      <div className="flex flex-col gap-5 border-b border-border-subtle pb-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <p className="font-technical text-[10px] uppercase tracking-[0.14em] text-text-muted">
+              Incident Registry · Synthetic Demo Bundles
+            </p>
+            <h1 className="font-editorial mt-1.5 text-3xl font-normal tracking-[-0.015em] text-text-primary sm:text-[2.25rem]">
+              Investigation Scenarios
+            </h1>
+            <p className="mt-1.5 text-sm leading-6 text-text-secondary">
+              Select a reproducible incident bundle to inspect its manifest or execute a real
+              read-only investigation. Severity and affected components appear only after an
+              investigation runs.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="font-technical text-xs text-text-muted">
+              {health.status === "connected"
+                ? "Backend connected"
+                : health.status === "disconnected"
+                  ? "Backend disconnected"
+                  : "Checking backend…"}
+            </span>
+            {scenarios.status === "loaded" ? (
+              <Badge tone="neutral" mono>
+                {allScenarios.length} scenario{allScenarios.length === 1 ? "" : "s"}
+              </Badge>
+            ) : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={scenarios.status === "loading"}
+              onClick={() => {
+                void loadScenarios({ force: true });
+              }}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${scenarios.status === "loading" ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              Refresh
+            </Button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={healthMeta.tone} mono>
-            {healthMeta.label}
-          </Badge>
-          {scenarios.status === "loaded" ? (
-            <Badge tone="neutral" mono>
-              {allScenarios.length} scenario{allScenarios.length === 1 ? "" : "s"}
-            </Badge>
-          ) : null}
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={scenarios.status === "loading"}
-            onClick={() => {
-              void loadScenarios({ force: true });
-            }}
+        <LivePrometheusStrip />
+
+        {scenarios.status === "loaded" && allScenarios.length > 0 ? (
+          <dl
+            aria-label="Incident registry totals"
+            className="grid grid-cols-2 gap-4 border-t border-border-subtle pt-4 sm:grid-cols-4 sm:divide-x sm:divide-border-subtle sm:gap-0"
           >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${scenarios.status === "loading" ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            Refresh
-          </Button>
-        </div>
+            <div className="sm:pr-6">
+              <dt className="text-[11px] text-text-muted">Available incidents</dt>
+              <dd className="mt-1 font-technical text-xl font-semibold text-text-primary">
+                {allScenarios.length}
+              </dd>
+            </div>
+            <div className="sm:px-6">
+              <dt className="text-[11px] text-text-muted">Evidence categories</dt>
+              <dd className="mt-1 font-technical text-xl font-semibold text-text-primary">
+                {availableCategories.length}
+              </dd>
+            </div>
+            <div className="sm:px-6">
+              <dt className="text-[11px] text-text-muted">Readable artifacts</dt>
+              <dd className="mt-1 font-technical text-xl font-semibold text-text-primary">
+                {totalArtifacts}
+              </dd>
+            </div>
+            <div className="sm:pl-6">
+              <dt className="text-[11px] text-text-muted">Investigated this session</dt>
+              <dd className="mt-1 font-technical text-xl font-semibold text-verified">
+                {investigatedCount} / {allScenarios.length}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
       </div>
 
+      {/* Loading skeleton */}
       {scenarios.status === "idle" || scenarios.status === "loading" ? (
         <div
           role="status"
           aria-label="Loading investigation scenarios"
-          className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"
+          className="divide-y divide-border-subtle border border-border-subtle bg-surface-1"
         >
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <Card key={idx} className="flex flex-col gap-3">
-              <Skeleton className="h-5 w-3/4" />
-              <Skeleton className="h-3 w-1/2" />
-              <Skeleton className="h-12 w-full" />
-              <div className="flex gap-2">
-                <Skeleton className="h-5 w-16 rounded-full" />
-                <Skeleton className="h-5 w-20 rounded-full" />
-              </div>
-              <Skeleton className="mt-2 h-8 w-full" />
-            </Card>
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <div key={idx} className="flex flex-col gap-2 px-5 py-4">
+              <Skeleton className="h-4 w-56" />
+              <Skeleton className="h-3 w-96 max-w-full" />
+            </div>
           ))}
         </div>
       ) : null}
@@ -180,87 +209,82 @@ export function ScenariosPage() {
 
       {scenarios.status === "loaded" && allScenarios.length > 0 ? (
         <>
-          <Card padding="sm" className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="relative flex-1 max-w-md">
-                <label htmlFor="scenario-search" className="sr-only">
-                  Search scenarios
-                </label>
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
-                  aria-hidden="true"
-                />
-                <input
-                  id="scenario-search"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search by ID, name, description, or category…"
-                  className="transition-ui w-full rounded-[var(--radius-control)] border border-border-strong bg-surface-2 py-2 pl-9 pr-9 text-sm text-text-primary placeholder:text-text-muted hover:border-border-active focus:border-brand focus:outline-none"
-                />
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Clear search"
-                    className="transition-ui absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-text-muted hover:bg-elevated hover:text-text-primary"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted">
-                <span className="font-technical" aria-live="polite">
-                  Showing {filteredScenarios.length} of {allScenarios.length} scenario
-                  {allScenarios.length === 1 ? "" : "s"}
-                </span>
-                {scenarios.requestId ? (
-                  <span className="font-technical">req: {scenarios.requestId}</span>
-                ) : null}
-              </div>
-            </div>
-
-            {availableCategories.length > 0 ? (
-              <div
-                role="group"
-                aria-label="Filter by evidence category"
-                className="flex flex-wrap items-center gap-1.5 border-t border-border-subtle pt-3"
-              >
-                <span className="mr-1 text-xs font-medium text-text-muted">Category:</span>
+          {/* Filter bar */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative w-full max-w-sm">
+              <label htmlFor="scenario-search" className="sr-only">
+                Search scenarios
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+                aria-hidden="true"
+              />
+              <input
+                id="scenario-search"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search scenarios…"
+                className="transition-ui w-full rounded-[var(--radius-control)] border border-border-strong bg-surface-1 py-1.5 pl-8 pr-8 text-sm text-text-primary placeholder:text-text-muted hover:border-border-active focus:border-text-primary focus:outline-none"
+              />
+              {searchQuery ? (
                 <button
                   type="button"
-                  aria-pressed={activeCategory === "all"}
-                  onClick={() => setActiveCategory("all")}
-                  className={`transition-ui rounded-full border px-2.5 py-0.5 font-technical text-xs font-medium ${
-                    activeCategory === "all"
-                      ? "border-brand/50 bg-brand/15 text-brand"
-                      : "border-border-subtle bg-surface-2 text-text-secondary hover:border-border-active hover:text-text-primary"
-                  }`}
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="transition-ui absolute right-2 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-text-muted hover:text-text-primary"
                 >
-                  All
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-                {availableCategories.map((category) => {
-                  const selected = activeCategory === category;
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => setActiveCategory(category)}
-                      className={`transition-ui rounded-full border px-2.5 py-0.5 font-technical text-xs font-medium ${
-                        selected
-                          ? "border-brand/50 bg-brand/15 text-brand"
-                          : "border-border-subtle bg-surface-2 text-text-secondary hover:border-border-active hover:text-text-primary"
-                      }`}
-                    >
-                      {formatIdentifierLabel(category)}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-          </Card>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {availableCategories.length > 0 ? (
+                <div
+                  role="group"
+                  aria-label="Filter by evidence category"
+                  className="flex flex-wrap items-center gap-1"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={activeCategory === "all"}
+                    onClick={() => setActiveCategory("all")}
+                    className={`transition-ui rounded-[3px] border px-2.5 py-1 font-technical text-[11px] font-medium ${
+                      activeCategory === "all"
+                        ? "border-text-primary bg-surface-2 text-text-primary"
+                        : "border-transparent text-text-muted hover:text-text-primary"
+                    }`}
+                  >
+                    All
+                  </button>
+                  {availableCategories.map((category) => {
+                    const selected = activeCategory === category;
+                    return (
+                      <button
+                        key={category}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setActiveCategory(category)}
+                        className={`transition-ui rounded-[3px] border px-2.5 py-1 font-technical text-[11px] font-medium ${
+                          selected
+                            ? "border-brand/60 bg-brand/10 text-brand"
+                            : "border-transparent text-text-muted hover:text-text-primary"
+                        }`}
+                      >
+                        {formatIdentifierLabel(category)}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              <span className="font-technical text-[11px] text-text-muted" aria-live="polite">
+                Showing {filteredScenarios.length} of {allScenarios.length} scenario
+                {allScenarios.length === 1 ? "" : "s"}
+              </span>
+            </div>
+          </div>
 
           {filteredScenarios.length === 0 ? (
             <EmptyState
@@ -276,93 +300,136 @@ export function ScenariosPage() {
               }
             />
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {filteredScenarios.map((scenario) => {
-                const runState = state.investigationsById[scenario.scenario_id];
-                const manifestState = state.manifestsById[scenario.scenario_id];
-                const manifestCount =
-                  manifestState?.status === "loaded"
-                    ? manifestState.data.artifact_count
-                    : null;
+            <div className="border border-border-subtle bg-surface-1">
+              {/* Desktop column headers */}
+              <div
+                aria-hidden="true"
+                className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] gap-4 border-b border-border-subtle bg-canvas/60 px-5 py-2.5 font-technical text-[10px] uppercase tracking-[0.12em] text-text-muted lg:grid"
+              >
+                <span>Incident</span>
+                <span>Evidence</span>
+                <span>Investigation Status</span>
+                <span className="w-[210px] text-right">Actions</span>
+              </div>
 
-                return (
-                  <Card
-                    key={scenario.scenario_id}
-                    className="transition-ui flex flex-col justify-between gap-4 hover:border-border-active"
-                  >
-                    <div className="flex flex-col gap-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <h2 className="text-base font-semibold tracking-tight text-text-primary">
-                          {scenario.name}
-                        </h2>
-                        {scenario.synthetic ? (
-                          <Badge tone="warning" mono>
-                            synthetic
-                          </Badge>
-                        ) : null}
-                      </div>
+              <ul className="divide-y divide-border-subtle">
+                {filteredScenarios.map((scenario) => {
+                  const runState = state.investigationsById[scenario.scenario_id];
+                  const manifestState = state.manifestsById[scenario.scenario_id];
+                  const manifestCount =
+                    manifestState?.status === "loaded"
+                      ? manifestState.data.artifact_count
+                      : null;
 
-                      <p className="break-all font-technical text-xs text-text-muted">
-                        {scenario.scenario_id}
-                      </p>
-
-                      {scenario.description ? (
-                        <p className="text-sm leading-6 text-text-secondary">
-                          {scenario.description}
-                        </p>
-                      ) : null}
-
-                      <div className="flex flex-wrap gap-1.5">
-                        {scenario.evidence_categories.map((category) => (
-                          <Badge key={category} tone="brand" mono>
-                            {formatIdentifierLabel(category)}
-                          </Badge>
-                        ))}
-                      </div>
-
-                      {runState?.status === "completed" ? (
-                        <div className="flex flex-col gap-1.5 rounded-[var(--radius-control)] border border-border-subtle bg-surface-2/60 px-3 py-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge
-                              tone={
-                                runState.data.outcome.report.diagnosis.status ===
-                                  "confirmed_likely" ||
-                                runState.data.outcome.report.diagnosis.status === "probable"
-                                  ? "verified"
-                                  : "warning"
-                              }
-                              mono
-                            >
-                              {runState.data.outcome.report.diagnosis.status}
-                            </Badge>
-                            <Badge tone="brand" mono>
-                              {deriveConfidenceBand(
-                                runState.data.outcome.report.diagnosis.uncertainty.confidence,
-                              )}{" "}
-                              (
-                              {runState.data.outcome.report.diagnosis.uncertainty.confidence.toFixed(
-                                2,
-                              )}
-                              )
-                            </Badge>
-                          </div>
-                          <p className="text-[11px] text-text-muted">
-                            Heuristic score, not calibrated probability.
-                          </p>
+                  return (
+                    <li
+                      key={scenario.scenario_id}
+                      className="transition-ui grid gap-4 px-5 py-4 hover:bg-surface-2/40 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] lg:items-center"
+                    >
+                      {/* Incident identity */}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-[15px] font-semibold tracking-tight text-text-primary">
+                            {scenario.name}
+                          </h2>
+                          {scenario.synthetic ? (
+                            <span className="font-technical text-[10px] uppercase tracking-[0.08em] text-text-muted">
+                              synthetic
+                            </span>
+                          ) : null}
                         </div>
-                      ) : null}
-                    </div>
+                        {scenario.description ? (
+                          <p className="mt-1 text-[13px] leading-5 text-text-secondary">
+                            {scenario.description}
+                          </p>
+                        ) : null}
+                        <p className="mt-1 break-all font-technical text-[11px] text-text-muted">
+                          {scenario.scenario_id}
+                        </p>
+                      </div>
 
-                    <div className="flex flex-col gap-3 border-t border-border-subtle pt-4">
-                      <span className="font-technical text-xs text-text-muted">
-                        {manifestCount !== null
-                          ? `${manifestCount} manifest artifact${manifestCount === 1 ? "" : "s"}`
-                          : `${scenario.artifact_count} evidence artifact${
-                              scenario.artifact_count === 1 ? "" : "s"
-                            }`}
-                      </span>
+                      {/* Evidence available */}
+                      <div className="flex flex-col gap-1.5">
+                        <span className="font-technical text-xs text-text-primary">
+                          {manifestCount !== null
+                            ? `${manifestCount} manifest artifact${manifestCount === 1 ? "" : "s"}`
+                            : `${scenario.artifact_count} readable artifact${
+                                scenario.artifact_count === 1 ? "" : "s"
+                              }`}
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {scenario.evidence_categories.map((category) => (
+                            <Badge key={category} tone="neutral" mono>
+                              {formatIdentifierLabel(category)}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      {/* Honest status / real post-run result */}
+                      <div className="flex flex-col gap-1">
+                        {runState?.status === "completed" ? (
+                          <>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge
+                                tone={
+                                  runState.data.outcome.report.diagnosis.status ===
+                                    "confirmed_likely" ||
+                                  runState.data.outcome.report.diagnosis.status === "probable"
+                                    ? "verified"
+                                    : "warning"
+                                }
+                                mono
+                              >
+                                {runState.data.outcome.report.diagnosis.status}
+                              </Badge>
+                              <Badge
+                                tone={
+                                  runState.data.outcome.detection.severity === "critical" ||
+                                  runState.data.outcome.detection.severity === "high"
+                                    ? "danger"
+                                    : runState.data.outcome.detection.severity === "medium"
+                                      ? "warning"
+                                      : "neutral"
+                                }
+                                mono
+                              >
+                                {runState.data.outcome.detection.severity}
+                              </Badge>
+                              <Badge tone="brand" mono>
+                                {deriveConfidenceBand(
+                                  runState.data.outcome.report.diagnosis.uncertainty.confidence,
+                                )}{" "}
+                                (
+                                {runState.data.outcome.report.diagnosis.uncertainty.confidence.toFixed(
+                                  2,
+                                )}
+                                )
+                              </Badge>
+                            </div>
+                            {runState.data.outcome.detection.affected_components.length > 0 ? (
+                              <span className="truncate font-technical text-[11px] text-text-secondary">
+                                {runState.data.outcome.detection.affected_components.join(", ")}
+                              </span>
+                            ) : null}
+                            <span className="text-[11px] text-text-muted">
+                              Heuristic score, not calibrated probability.
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-technical text-xs text-text-muted">
+                              Not investigated yet
+                            </span>
+                            <span className="text-[11px] text-text-muted">
+                              Severity computed live on run
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex flex-wrap items-center gap-2 lg:w-[210px] lg:justify-end">
                         <Button
                           variant="secondary"
                           size="sm"
@@ -376,14 +443,14 @@ export function ScenariosPage() {
                           size="sm"
                           onClick={() => handleStartInvestigation(scenario.scenario_id)}
                         >
-                          Start investigation
+                          Investigate
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
                       </div>
-                    </div>
-                  </Card>
-                );
-              })}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
         </>

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import re
+from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 
 from api.models import (
@@ -11,21 +13,33 @@ from api.models import (
     REPLAY_VERIFICATION_SCOPE,
     TRACE_ONLY_REPLAY_LIMITATION,
     InvestigateResponse,
+    LiveInvestigateResponse,
+    LiveStatusResponse,
     ManifestArtifactSummary,
     ReplayResponse,
     ScenarioManifestResponse,
     ScenarioSummary,
 )
+from trinity.connectors.base import ConnectorRecord, ConnectorUnavailableError
 from trinity.connectors.bundle import BundleArtifactKind, BundleManifest
-from trinity.domain.analysis import InvestigationBudget
-from trinity.domain.models import IncidentReport, TrustLevel
+from trinity.domain.analysis import InvestigationBudget, InvestigationOutcome
+from trinity.domain.models import IncidentReport, IncidentSignal, TrustLevel
 from trinity.domain.trace import InvestigationTrace
 from trinity.engine import ForensicReplayer, InvestigationEngine, ReportFormatter
 from trinity.infrastructure import (
     BundleReadError,
     FilesystemIncidentBundleConnector,
+    LiveEvidenceConnector,
+    PrometheusReadOnlyConnector,
 )
-from trinity.security import SecretRedactor, sanitize_untrusted_text
+from trinity.security import (
+    AttestationVerificationResult,
+    Ed25519ReportSigner,
+    ReportAttestation,
+    SecretRedactor,
+    sanitize_untrusted_text,
+    verify_report_attestation,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BUNDLES_ROOT = REPO_ROOT / "demo" / "incident_bundles"
@@ -68,11 +82,22 @@ class TrinityApiService:
         bundles_root: Path | None = None,
         allowlist: frozenset[str] | None = None,
         redactor: SecretRedactor | None = None,
+        prometheus_url: str | None = None,
+        prometheus_connector: PrometheusReadOnlyConnector | None = None,
+        signer: Ed25519ReportSigner | None = None,
     ) -> None:
         self._bundles_root = bundles_root if bundles_root is not None else DEFAULT_BUNDLES_ROOT
         self._allowlist = allowlist if allowlist is not None else ALLOWED_SCENARIO_IDS
         self._redactor = redactor if redactor is not None else SecretRedactor()
         self._replayer = ForensicReplayer()
+        self._signer = signer if signer is not None else Ed25519ReportSigner.from_env()
+        self._prometheus_connector = prometheus_connector
+        configured_url = (
+            prometheus_url
+            if prometheus_url is not None
+            else os.environ.get("TRINITY_PROMETHEUS_URL", "").strip()
+        )
+        self._prometheus_url = configured_url or None
 
     def _safe_description(self, raw: str) -> str:
         cleaned = sanitize_untrusted_text(raw)
@@ -236,3 +261,121 @@ class TrinityApiService:
         if len(redacted) > _MAX_PUBLIC_ERROR_LENGTH:
             return redacted[: _MAX_PUBLIC_ERROR_LENGTH - 3] + "..."
         return redacted
+
+    def _get_prometheus_connector(self) -> PrometheusReadOnlyConnector:
+        if self._prometheus_connector is not None:
+            return self._prometheus_connector
+        if not self._prometheus_url:
+            raise ConnectorUnavailableError(
+                "Live Prometheus integration is not configured on this server "
+                "(set TRINITY_PROMETHEUS_URL). Use the seven offline demo bundles instead."
+            )
+        return PrometheusReadOnlyConnector(self._prometheus_url)
+
+    def get_live_status(self) -> LiveStatusResponse:
+        """Report whether server-configured Prometheus is ready without leaking internal URLs."""
+        if self._prometheus_connector is None and not self._prometheus_url:
+            return LiveStatusResponse(
+                configured=False,
+                reachable=False,
+                message=(
+                    "Prometheus is not configured in this deployment. "
+                    "Offline demo bundles remain available."
+                ),
+            )
+        connector = self._get_prometheus_connector()
+        reachable = connector.health_check()
+        return LiveStatusResponse(
+            configured=True,
+            reachable=reachable,
+            message=(
+                "Connected to read-only Prometheus metrics endpoint."
+                if reachable
+                else "Prometheus is configured but currently unreachable. "
+                "Start the local live demo stack or use offline demo bundles."
+            ),
+        )
+
+    def investigate_live(
+        self,
+        *,
+        service: str = "orders-api",
+        lookback_minutes: int = 5,
+        baseline_minutes: int = 20,
+        budget: InvestigationBudget | None = None,
+        random_seed: int = 0,
+    ) -> LiveInvestigateResponse:
+        """Scrape server-configured Prometheus read-only, investigate, and sign attestation."""
+        prom = self._get_prometheus_connector()
+        live_conn = prom.build_incident_connector(
+            service=service,
+            lookback_minutes=lookback_minutes,
+            baseline_minutes=baseline_minutes,
+        )
+        engine = InvestigationEngine(
+            budget=budget,
+            redactor=self._redactor,
+            random_seed=random_seed,
+        )
+        outcome = engine.investigate(live_conn)
+        attestation = self._signer.sign(outcome)
+        markdown_report = ReportFormatter.render_markdown(outcome, attestation=attestation)
+        return LiveInvestigateResponse(
+            scenario_id=outcome.bundle_id,
+            bundle_id=outcome.bundle_id,
+            confidence_note=CONFIDENCE_SCORE_NOTE,
+            outcome=outcome,
+            markdown_report=markdown_report,
+            source_mode="live_prometheus",
+            attestation=attestation,
+        )
+
+    def investigate_custom_evidence(
+        self,
+        *,
+        signal: IncidentSignal,
+        evidence_records: Sequence[ConnectorRecord],
+        bundle_id: str | None = None,
+        budget: InvestigationBudget | None = None,
+        random_seed: int = 0,
+    ) -> LiveInvestigateResponse:
+        """Run generalized investigation on arbitrary normalized evidence without scenario IDs."""
+        effective_bundle_id = bundle_id or f"custom-{signal.signal_id}"
+        live_conn = LiveEvidenceConnector(
+            bundle_id=effective_bundle_id,
+            signal=signal,
+            records=evidence_records,
+            connector_name="custom-evidence-api",
+            description="Caller-supplied normalized evidence snapshot.",
+        )
+        engine = InvestigationEngine(
+            budget=budget,
+            redactor=self._redactor,
+            random_seed=random_seed,
+        )
+        outcome = engine.investigate(live_conn)
+        attestation = self._signer.sign(outcome)
+        markdown_report = ReportFormatter.render_markdown(outcome, attestation=attestation)
+        return LiveInvestigateResponse(
+            scenario_id=outcome.bundle_id,
+            bundle_id=outcome.bundle_id,
+            confidence_note=CONFIDENCE_SCORE_NOTE,
+            outcome=outcome,
+            markdown_report=markdown_report,
+            source_mode="custom_evidence",
+            attestation=attestation,
+        )
+
+    def verify_attestation(
+        self,
+        *,
+        outcome: InvestigationOutcome,
+        attestation: ReportAttestation,
+        trusted_public_key_b64: str | None = None,
+    ) -> AttestationVerificationResult:
+        """Verify Ed25519 signature and all canonical semantic bindings."""
+        return verify_report_attestation(
+            outcome,
+            attestation,
+            trusted_public_key_b64=trusted_public_key_b64,
+        )

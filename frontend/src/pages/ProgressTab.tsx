@@ -6,6 +6,7 @@ import {
   InvestigationExecutionSummary,
   TracePlayback,
 } from "../components/progress";
+import { ExecutionStepsChart } from "../components/visualizations";
 import { Button, Card, EmptyState, ErrorBanner } from "../components/ui";
 import { selectInvestigationState, useInvestigation } from "../state";
 
@@ -26,7 +27,7 @@ export function ProgressTab() {
       <EmptyState
         icon={<Activity className="h-5 w-5" aria-hidden="true" />}
         title="Investigation not started"
-        description="Start the investigation to run POST /api/investigate against the real TRINITY Python engine. Note: execution is synchronous and does not stream live SSE or WebSocket events."
+        description="Start the investigation to run POST /api/investigate against the real TRACEFORGE investigation engine. Note: execution is synchronous and does not stream live SSE or WebSocket events."
         action={
           <Button
             variant="primary"
@@ -75,6 +76,7 @@ export function ProgressTab() {
   return (
     <div className="flex flex-col gap-8">
       <InvestigationExecutionSummary outcome={outcome} />
+      <ExecutionStepsChart trace={outcome.trace} />
       <TracePlayback
         key={`${scenarioId}:${outcome.trace.trace_id}`}
         scenarioId={scenarioId}

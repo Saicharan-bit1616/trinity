@@ -382,8 +382,10 @@ describe("Workspace header and configuration drawer", () => {
     // Explicit start sends exact config
     await user.click(screen.getByRole("button", { name: /Start Investigation/i }));
     expect(await screen.findByText(/detection: confirmed_incident/i)).toBeInTheDocument();
-    expect(screen.getByText(/severity: high/i)).toBeInTheDocument();
-    expect(screen.getByText(/domain: auth permission/i)).toBeInTheDocument();
+    const severityTerm = screen.getByText("Severity");
+    expect(severityTerm.nextElementSibling).toHaveTextContent(/^high$/i);
+    const domainTerm = screen.getByText("Domain");
+    expect(domainTerm.nextElementSibling).toHaveTextContent(/^auth permission$/i);
     expect(screen.getByText("shipment_archive_writer")).toBeInTheDocument();
     expect(
       screen.getByText("Confidence is a heuristic score, not a calibrated probability."),
@@ -503,7 +505,7 @@ describe("Evidence Explorer and Hypothesis Analysis", () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getByRole("button", { name: /Start Investigation/i }));
+    await user.click(await screen.findByRole("button", { name: /Start Investigation/i }));
 
     expect(await screen.findByText(/outcome: insufficient_evidence/i)).toBeInTheDocument();
     expect(screen.getByText("Outcome remains unresolved / uncertain.")).toBeInTheDocument();

@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, ShieldQuestion, XCircle } from "lucide-rea
 
 import type { CounterfactualCheck, CounterfactualStatus } from "../../api";
 import { Badge, Card, EmptyState, type BadgeTone } from "../ui";
+import { CounterfactualMatrix } from "../visualizations";
 import { EvidenceRefList } from "./EvidenceRefList";
 
 export interface CounterfactualPanelProps {
@@ -83,7 +84,9 @@ export function CounterfactualPanel({
           description="This investigation outcome did not include any counterfactual verification checks."
         />
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2" aria-label="Counterfactual verification checks">
+        <>
+          <CounterfactualMatrix counterfactuals={counterfactuals} />
+          <ul className="grid gap-4 lg:grid-cols-2" aria-label="Counterfactual verification checks">
           {counterfactuals.map((check) => {
             const meta = checkStatusMeta(check.status);
             const StatusIcon = meta.icon;
@@ -154,7 +157,8 @@ export function CounterfactualPanel({
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </>
       )}
     </section>
   );

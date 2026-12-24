@@ -756,10 +756,10 @@ describe("Task 3.5.1 regression tests", () => {
     expect(screen.getByText("Step 2 / 3")).toBeInTheDocument();
 
     // Navigate to scenarios dashboard and switch to scenario B
-    await user.click(screen.getAllByRole("link", { name: /Scenarios/i })[0]!);
+    await user.click(screen.getAllByRole("link", { name: /Incidents/i })[0]!);
     const scenarioBHeading = await screen.findByRole("heading", { name: "Scenario B" });
-    const scenarioBCard = scenarioBHeading.closest("article") ?? scenarioBHeading.parentElement!.parentElement!.parentElement!;
-    await user.click(within(scenarioBCard).getByRole("button", { name: /Start investigation/i }));
+    const scenarioBCard = scenarioBHeading.closest("li") ?? scenarioBHeading.parentElement!.parentElement!.parentElement!;
+    await user.click(within(scenarioBCard).getByRole("button", { name: /^Investigate$/i }));
 
     // Run scenario B and confirm playback starts at Step 1 / 3
     await user.click((await screen.findAllByRole("button", { name: /Start Investigation/i }))[0]!);

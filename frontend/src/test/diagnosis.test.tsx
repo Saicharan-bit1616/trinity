@@ -352,7 +352,9 @@ describe("Task 3.4 DiagnosisTab full integration", () => {
     expect(
       screen.getByText(/does not constitute mathematical proof/i),
     ).toBeInTheDocument();
-    expect(screen.getByText("Temporal Ordering Check")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Temporal Ordering Check" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Δ +0.03")).toBeInTheDocument();
     expect(screen.getByText("Δ -0.05")).toBeInTheDocument();
     expect(screen.getByText("Δ -0.10")).toBeInTheDocument();

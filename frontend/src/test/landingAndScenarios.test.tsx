@@ -214,7 +214,7 @@ describe("Landing page", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders TRINITY identity, 4-stage workflow, honest status split, repo link, and navigates to /scenarios", async () => {
+  it("renders TRACEFORGE identity, workflow, honest status split, repo link, and navigates to /scenarios", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo | URL) => {
@@ -242,25 +242,30 @@ describe("Landing page", () => {
       await screen.findByRole("heading", { name: "Don't guess. Investigate. Prove." }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Evidence-First Autonomous Incident Investigation Framework/i),
+      screen.getByText(/TRACEFORGE · Evidence-First Autonomous Incident Investigation/i),
     ).toBeInTheDocument();
     expect(await screen.findByText(/Backend connected · engine v0\.3\.0/i)).toBeInTheDocument();
 
     expect(screen.getByRole("heading", { name: "Detect" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Plan & Gather" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Falsify" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Verify & Replay" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Investigate" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Diagnose" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Recommend" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Human Approval" }).length).toBeGreaterThanOrEqual(1);
 
-    expect(screen.getByRole("heading", { name: "Available now" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Planned for Level 2" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Incident Detection" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Evidence Collection" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hypothesis Generation & Testing" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Root Cause Diagnosis" }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("heading", { name: "Remediation Recommendation" })).toBeInTheDocument();
+
+    expect(screen.getByRole("heading", { name: /Evidence Ledger/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Human-Controlled Remediation/i })).toBeInTheDocument();
+    expect(screen.getByText(/Zero automated writes exist in this release/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Remediation execution is not implemented/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /View on GitHub/i }),
+      screen.getByRole("link", { name: /^GitHub$/i }),
     ).toHaveAttribute("href", "https://github.com/Saicharan-bit1616/trinity");
 
-    await user.click(screen.getByRole("link", { name: /Explore Scenarios/i }));
+    await user.click(screen.getAllByRole("link", { name: /Start Investigation/i })[0]!);
     expect(
       await screen.findByRole("heading", { name: "Investigation Scenarios" }),
     ).toBeInTheDocument();
@@ -444,21 +449,26 @@ describe("Scenarios dashboard and ManifestPreviewDrawer", () => {
     });
 
     // Start investigation on ambiguous scenario -> navigates to workspace -> run -> return to /scenarios
-    const startButtons = screen.getAllByRole("button", { name: /Start investigation/i });
+    const startButtons = screen.getAllByRole("button", { name: /^Investigate$/i });
     await user.click(startButtons[2]!);
     expect(
-      await screen.findByRole("navigation", { name: "Workspace tabs" }),
+      await screen.findByRole("navigation", { name: "Workspace sections" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Ambiguous / Insufficient Evidence" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("ambiguous_insufficient_evidence")).toBeInTheDocument();
+    expect(screen.getAllByText("ambiguous_insufficient_evidence").length).toBeGreaterThanOrEqual(1);
 
     const workspaceStart = screen.getAllByRole("button", { name: /Start Investigation/i })[0]!;
     await user.click(workspaceStart);
     expect(await screen.findByText(/outcome: insufficient_evidence/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: "Scenarios" }));
+    await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Primary navigation" })).getByRole("link", {
+        name: /Scenarios/i,
+      }),
+    );
     expect(await screen.findByText("insufficient_evidence")).toBeInTheDocument();
     expect(screen.getByText("low (0.31)")).toBeInTheDocument();
     expect(screen.getByText("Heuristic score, not calibrated probability.")).toBeInTheDocument();

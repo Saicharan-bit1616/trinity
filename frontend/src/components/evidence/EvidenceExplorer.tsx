@@ -12,14 +12,33 @@ type RedactionFilter = "all" | "redacted" | "not_redacted";
 export interface EvidenceExplorerProps {
   readonly scenarioId: string;
   readonly evidence: readonly Evidence[];
+  readonly externalSourceKind?: string | null;
+  readonly onSourceKindChange?: (kind: string | null) => void;
 }
 
-export function EvidenceExplorer({ scenarioId, evidence }: EvidenceExplorerProps) {
+export function EvidenceExplorer({
+  scenarioId,
+  evidence,
+  externalSourceKind,
+  onSourceKindChange,
+}: EvidenceExplorerProps) {
   const { openEvidence } = useInvestigation();
   const [searchQuery, setSearchQuery] = useState("");
   const [trustFilter, setTrustFilter] = useState("all");
-  const [sourceKindFilter, setSourceKindFilter] = useState("all");
+  const [localSourceKindFilter, setLocalSourceKindFilter] = useState("all");
   const [redactionFilter, setRedactionFilter] = useState<RedactionFilter>("all");
+
+  const isControlledSource = onSourceKindChange !== undefined;
+  const sourceKindFilter = isControlledSource
+    ? (externalSourceKind ?? "all")
+    : localSourceKindFilter;
+  const setSourceKindFilter = (next: string) => {
+    if (isControlledSource) {
+      onSourceKindChange(next === "all" ? null : next);
+    } else {
+      setLocalSourceKindFilter(next);
+    }
+  };
 
   const trustLevels = useMemo(
     () => Array.from(new Set(evidence.map((item) => item.trust_level))).sort(),
@@ -223,7 +242,7 @@ export function EvidenceExplorer({ scenarioId, evidence }: EvidenceExplorerProps
               type="button"
               aria-pressed={sourceKindFilter === "all"}
               onClick={() => setSourceKindFilter("all")}
-              className={`transition-ui rounded-full border px-2.5 py-0.5 font-technical text-xs ${
+              className={`transition-ui rounded-[3px] border px-2.5 py-0.5 font-technical text-xs ${
                 sourceKindFilter === "all"
                   ? "border-brand/50 bg-brand/15 text-brand"
                   : "border-border-subtle bg-surface-2 text-text-secondary hover:border-border-active"
@@ -237,7 +256,7 @@ export function EvidenceExplorer({ scenarioId, evidence }: EvidenceExplorerProps
                 type="button"
                 aria-pressed={sourceKindFilter === kind}
                 onClick={() => setSourceKindFilter(kind)}
-                className={`transition-ui rounded-full border px-2.5 py-0.5 font-technical text-xs ${
+                className={`transition-ui rounded-[3px] border px-2.5 py-0.5 font-technical text-xs ${
                   sourceKindFilter === kind
                     ? "border-brand/50 bg-brand/15 text-brand"
                     : "border-border-subtle bg-surface-2 text-text-secondary hover:border-border-active"
@@ -255,7 +274,7 @@ export function EvidenceExplorer({ scenarioId, evidence }: EvidenceExplorerProps
               type="button"
               aria-pressed={trustFilter === "all"}
               onClick={() => setTrustFilter("all")}
-              className={`transition-ui rounded-full border px-2.5 py-0.5 font-technical text-xs ${
+              className={`transition-ui rounded-[3px] border px-2.5 py-0.5 font-technical text-xs ${
                 trustFilter === "all"
                   ? "border-brand/50 bg-brand/15 text-brand"
                   : "border-border-subtle bg-surface-2 text-text-secondary hover:border-border-active"
@@ -269,7 +288,7 @@ export function EvidenceExplorer({ scenarioId, evidence }: EvidenceExplorerProps
                 type="button"
                 aria-pressed={trustFilter === level}
                 onClick={() => setTrustFilter(level)}
-                className={`transition-ui rounded-full border px-2.5 py-0.5 font-technical text-xs ${
+                className={`transition-ui rounded-[3px] border px-2.5 py-0.5 font-technical text-xs ${
                   trustFilter === level
                     ? "border-brand/50 bg-brand/15 text-brand"
                     : "border-border-subtle bg-surface-2 text-text-secondary hover:border-border-active"
@@ -295,7 +314,7 @@ export function EvidenceExplorer({ scenarioId, evidence }: EvidenceExplorerProps
                 type="button"
                 aria-pressed={redactionFilter === opt.value}
                 onClick={() => setRedactionFilter(opt.value)}
-                className={`transition-ui rounded-full border px-2.5 py-0.5 font-technical text-xs ${
+                className={`transition-ui rounded-[3px] border px-2.5 py-0.5 font-technical text-xs ${
                   redactionFilter === opt.value
                     ? "border-brand/50 bg-brand/15 text-brand"
                     : "border-border-subtle bg-surface-2 text-text-secondary hover:border-border-active"

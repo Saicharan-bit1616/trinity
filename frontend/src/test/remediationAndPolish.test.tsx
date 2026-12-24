@@ -218,8 +218,9 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
       </MemoryRouter>,
     );
 
-    const exploreLink = await screen.findByRole("link", { name: "Explore Scenarios" });
-    expect(exploreLink).toHaveAttribute("href", "/scenarios");
+    const startLinks = await screen.findAllByRole("link", { name: "Start Investigation" });
+    expect(startLinks.length).toBeGreaterThanOrEqual(1);
+    expect(startLinks[0]).toHaveAttribute("href", "/scenarios");
     expect(container.querySelectorAll("a button")).toHaveLength(0);
   });
 
@@ -282,13 +283,18 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
     );
 
     await screen.findByRole("heading", { name: "Auth & Permission Failure" });
-    await user.click(screen.getByRole("button", { name: /Start investigation/i }));
-    await screen.findByRole("navigation", { name: "Workspace tabs" });
+    await user.click(screen.getByRole("button", { name: /^Investigate$/i }));
+    await screen.findByRole("navigation", { name: "Workspace sections" });
     await user.click(screen.getAllByRole("button", { name: /Start Investigation/i })[0]!);
     expect(await screen.findByText(/outcome: probable/i)).toBeInTheDocument();
 
-    // Navigate to Remediation preview -> uses real scenario name & zero nested buttons
-    await user.click(screen.getAllByRole("link", { name: "Remediation" })[0]!);
+    // Navigate to Remediation preview via StaggeredMenu -> uses real scenario name & zero nested buttons
+    await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Primary navigation" })).getByRole("link", {
+        name: /Remediation/i,
+      }),
+    );
     const contextSection = await screen.findByRole("region", {
       name: /Level 1 Diagnosis Context/i,
     });
@@ -308,7 +314,7 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
     expect(container.querySelectorAll("a button")).toHaveLength(0);
   });
 
-  it("provides skip link, closes mobile menu on Escape from inside and outside focus, restores focus, and cleans up listener on unmount", async () => {
+  it("provides skip link, closes StaggeredMenu on Escape from inside and outside focus, restores focus, and cleans up listener on unmount", async () => {
     const removeSpy = vi.spyOn(document, "removeEventListener");
     const user = userEvent.setup();
     const { unmount } = render(
@@ -322,28 +328,28 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
 
     const menuButton = screen.getByRole("button", { name: "Open navigation menu" });
-    expect(menuButton).toHaveAttribute("aria-controls", "mobile-navigation");
+    expect(menuButton).toHaveAttribute("aria-controls", "staggered-menu-panel");
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
 
-    // 1. Escape when focus is INSIDE the mobile menu
+    // 1. Escape when focus is INSIDE the menu panel
     await user.click(menuButton);
-    const mobileNav = screen.getByRole("navigation", { name: "Mobile navigation" });
-    within(mobileNav).getByRole("link", { name: "Overview" }).focus();
+    expect(menuButton).toHaveAttribute("aria-expanded", "true");
+    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+    within(nav).getByRole("link", { name: /Home/i }).focus();
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("navigation", { name: "Mobile navigation" })).not.toBeInTheDocument();
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
     expect(menuButton).toHaveFocus();
-    expect(
-      removeSpy.mock.calls.filter(([type]) => type === "keydown").length,
-    ).toBeGreaterThanOrEqual(1);
     const removalsAfterFirstClose = removeSpy.mock.calls.filter(
       ([type]) => type === "keydown",
     ).length;
+    expect(removalsAfterFirstClose).toBeGreaterThanOrEqual(1);
 
-    // 2. Escape when focus is OUTSIDE the wrapper div (document.body)
+    // 2. Escape when focus is OUTSIDE the menu wrapper (document.body)
     await user.click(menuButton);
-    expect(screen.getByRole("navigation", { name: "Mobile navigation" })).toBeInTheDocument();
+    expect(menuButton).toHaveAttribute("aria-expanded", "true");
     (document.activeElement as HTMLElement | null)?.blur();
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("navigation", { name: "Mobile navigation" })).not.toBeInTheDocument();
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
     expect(menuButton).toHaveFocus();
     const removalsAfterSecondClose = removeSpy.mock.calls.filter(
       ([type]) => type === "keydown",
@@ -597,8 +603,8 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
     await user.click(screen.getByRole("button", { name: /Apply configuration/i }));
     expect(screen.getByText(/steps ≤ 42/i)).toBeInTheDocument();
 
-    // Navigate to scenario B via Scenarios dashboard
-    await user.click(screen.getAllByRole("link", { name: "Scenarios" })[0]!);
+    // Navigate to scenario B via Incidents registry
+    await user.click(screen.getAllByRole("link", { name: "Incidents" })[0]!);
     const bHeading = await screen.findByRole("heading", { name: "Scenario B" });
     let bCard: HTMLElement | null = bHeading;
     while (bCard && bCard.querySelectorAll("button").length === 0) {
@@ -607,7 +613,7 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
     if (!bCard) {
       throw new Error("Scenario B card not found");
     }
-    await user.click(within(bCard).getByRole("button", { name: /Start investigation/i }));
+    await user.click(within(bCard).getByRole("button", { name: /^Investigate$/i }));
 
     await screen.findByText(/bundle: bundle-scenario_b/i);
     // Config reset back to default (16), artifacts table collapsed, config drawer closed

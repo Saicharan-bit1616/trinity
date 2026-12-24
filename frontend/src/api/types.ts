@@ -479,6 +479,68 @@ export interface ReplayResponse {
   readonly limitations: readonly string[];
 }
 
+export interface LiveStatusResponse {
+  readonly configured: boolean;
+  readonly reachable: boolean;
+  readonly source: "prometheus";
+  readonly target_service_hint: string;
+  readonly fallback: "offline_bundles";
+  readonly message: string;
+}
+
+export interface LiveInvestigateRequest {
+  readonly service?: string;
+  readonly lookback_minutes?: number;
+  readonly baseline_minutes?: number;
+  readonly budget?: InvestigationBudget;
+  readonly random_seed?: number;
+}
+
+export interface AttestationPayload {
+  readonly schema_version: string;
+  readonly algorithm: "Ed25519";
+  readonly key_id: string;
+  readonly report_id: string;
+  readonly trace_id: string;
+  readonly trace_digest: string;
+  readonly signal_sha256: string;
+  readonly diagnosis_sha256: string;
+  readonly hypotheses_sha256: string;
+  readonly evidence_entries_sha256: string;
+  readonly counterfactuals_sha256: string;
+  readonly timeline_sha256: string;
+  readonly blast_radius_sha256: string;
+  readonly termination_reason: string;
+  readonly signed_at: string;
+}
+
+export interface ReportAttestation {
+  readonly payload: AttestationPayload;
+  readonly signature_b64: string;
+  readonly public_key_b64: string;
+  readonly signer_trust: "server_configured" | "ephemeral_local_key";
+  readonly scope: string;
+}
+
+export interface LiveInvestigateResponse extends InvestigateResponse {
+  readonly source_mode: "live_prometheus" | "custom_evidence";
+  readonly attestation: ReportAttestation;
+}
+
+export interface AttestationVerificationResult {
+  readonly valid: boolean;
+  readonly signature_valid: boolean;
+  readonly bindings_checked: readonly string[];
+  readonly mismatches: readonly string[];
+  readonly key_id: string;
+  readonly key_trust:
+    | "caller_pinned"
+    | "server_configured"
+    | "ephemeral_local_key"
+    | "embedded_untrusted_key";
+  readonly scope: string;
+}
+
 // ---- Client wrapper metadata ----
 
 export interface ApiResult<T> {

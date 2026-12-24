@@ -29,19 +29,29 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send  # noqa: E402
 from api import API_VERSION  # noqa: E402
 from api.models import (  # noqa: E402
     MAX_JSON_NESTING_DEPTH,
+    CustomEvidenceInvestigateRequest,
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
     InvestigateRequest,
     InvestigateResponse,
+    LiveInvestigateRequest,
+    LiveInvestigateResponse,
+    LiveStatusResponse,
     ReplayRequest,
     ReplayResponse,
     ScenarioListResponse,
     ScenarioManifestResponse,
+    VerifyAttestationRequest,
 )
 from api.service import ScenarioNotFoundError, TrinityApiService  # noqa: E402
 from trinity import __version__ as ENGINE_VERSION  # noqa: E402
-from trinity.connectors import ArtifactNotFoundError, ConnectorError  # noqa: E402
+from trinity.connectors import (  # noqa: E402
+    ArtifactNotFoundError,
+    ConnectorError,
+    ConnectorUnavailableError,
+)
+from trinity.security import AttestationVerificationResult  # noqa: E402
 
 MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB (well under Vercel's 4.5 MiB cap)
 
@@ -256,9 +266,20 @@ class SecurityAndBodyLimitMiddleware:
         await self.app(scope, replay_receive, _send_with_headers)
 
 
-def create_app(*, bundles_root: Path | None = None) -> FastAPI:
+def create_app(
+    *,
+    bundles_root: Path | None = None,
+    prometheus_url: str | None = None,
+    prometheus_connector: object | None = None,
+    signer: object | None = None,
+) -> FastAPI:
     """Create and configure a stateless FastAPI application instance."""
-    service = TrinityApiService(bundles_root=bundles_root)
+    service = TrinityApiService(
+        bundles_root=bundles_root,
+        prometheus_url=prometheus_url,
+        prometheus_connector=prometheus_connector,  # type: ignore[arg-type]
+        signer=signer,  # type: ignore[arg-type]
+    )
 
     application = FastAPI(
         title="TRINITY API",
@@ -296,6 +317,19 @@ def create_app(*, bundles_root: Path | None = None) -> FastAPI:
         return _error_json(
             404,
             "artifact_not_found",
+            service.sanitize_error_message(str(exc)),
+            request_id=req_id,
+        )
+
+    @application.exception_handler(ConnectorUnavailableError)
+    async def handle_connector_unavailable(
+        request: Request,
+        exc: ConnectorUnavailableError,
+    ) -> JSONResponse:
+        req_id = getattr(request.state, "request_id", None)
+        return _error_json(
+            503,
+            "connector_unavailable",
             service.sanitize_error_message(str(exc)),
             request_id=req_id,
         )
@@ -399,6 +433,52 @@ def create_app(*, bundles_root: Path | None = None) -> FastAPI:
     )
     def replay(payload: ReplayRequest) -> ReplayResponse:
         return service.replay(trace=payload.trace, report=payload.report)
+
+    @application.get("/api/live/status", response_model=LiveStatusResponse, tags=["live"])
+    def live_status() -> LiveStatusResponse:
+        return service.get_live_status()
+
+    @application.post(
+        "/api/investigate/live",
+        response_model=LiveInvestigateResponse,
+        tags=["live"],
+    )
+    def investigate_live(payload: LiveInvestigateRequest) -> LiveInvestigateResponse:
+        return service.investigate_live(
+            service=payload.service,
+            lookback_minutes=payload.lookback_minutes,
+            baseline_minutes=payload.baseline_minutes,
+            budget=payload.budget,
+            random_seed=payload.random_seed,
+        )
+
+    @application.post(
+        "/api/investigate/evidence",
+        response_model=LiveInvestigateResponse,
+        tags=["live"],
+    )
+    def investigate_evidence(
+        payload: CustomEvidenceInvestigateRequest,
+    ) -> LiveInvestigateResponse:
+        return service.investigate_custom_evidence(
+            bundle_id=payload.bundle_id,
+            signal=payload.signal,
+            evidence_records=payload.evidence_records,
+            budget=payload.budget,
+            random_seed=payload.random_seed,
+        )
+
+    @application.post(
+        "/api/verify-attestation",
+        response_model=AttestationVerificationResult,
+        tags=["replay"],
+    )
+    def verify_attestation(payload: VerifyAttestationRequest) -> AttestationVerificationResult:
+        return service.verify_attestation(
+            outcome=payload.outcome,
+            attestation=payload.attestation,
+            trusted_public_key_b64=payload.trusted_public_key_b64,
+        )
 
     return application
 

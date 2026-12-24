@@ -1,11 +1,14 @@
 export {
   API_BASE_PATH,
   getHealth,
+  getLiveStatus,
   getScenarioManifest,
   investigate,
+  investigateLive,
   listScenarios,
   replay,
   replayRaw,
+  verifyAttestation,
   type InvestigateApiResult,
   type RequestOptions,
 } from "./client";

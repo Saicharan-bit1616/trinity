@@ -13,18 +13,22 @@ import {
   getHealth,
   getScenarioManifest,
   investigate,
+  investigateLive,
   listScenarios,
   replay,
   replayRaw,
   toApiErrorInfo,
+  verifyAttestation as verifyAttestationApi,
   type Evidence,
   type InvestigationBudget,
+  type LiveInvestigateRequest,
   type ReplayRequest,
 } from "../api";
 import { appReducer } from "./reducer";
 import {
   INITIAL_APP_STATE,
   type AppState,
+  type AttestationCheckState,
   type InvestigationRunState,
   type ManifestState,
   type ReplayMode,
@@ -58,7 +62,11 @@ export interface InvestigationContextValue {
     scenarioId: string,
     options?: RunInvestigationOptions,
   ) => Promise<void>;
+  readonly runLiveInvestigation: (
+    payload?: LiveInvestigateRequest,
+  ) => Promise<string | null>;
   readonly runReplay: (scenarioId: string, mode?: ReplayMode) => Promise<void>;
+  readonly checkAttestation: (scenarioId: string, trustedPublicKeyB64?: string) => Promise<void>;
   readonly openEvidence: (evidenceId: string, scenarioId?: string) => void;
   readonly closeEvidence: () => void;
 }
@@ -339,6 +347,55 @@ export function InvestigationProvider({
     }
   }, []);
 
+  const runLiveInvestigation = useCallback(
+    async (payload: LiveInvestigateRequest = {}): Promise<string | null> => {
+      const result = await investigateLive(payload);
+      if (!mountedRef.current) {
+        return null;
+      }
+      const id = result.data.scenario_id;
+      dispatch({
+        type: "INVESTIGATION_COMPLETED",
+        scenarioId: id,
+        data: result.data,
+        requestId: result.requestId,
+        rawReplaySlices: null,
+        sourceMode: result.data.source_mode,
+        attestation: result.data.attestation,
+      });
+      dispatch({ type: "SELECT_SCENARIO", scenarioId: id });
+      return id;
+    },
+    [],
+  );
+
+  const checkAttestation = useCallback(
+    async (scenarioId: string, trustedPublicKeyB64?: string) => {
+      const runState = stateRef.current.investigationsById[scenarioId];
+      if (runState?.status !== "completed" || !runState.attestation) {
+        return;
+      }
+      dispatch({ type: "ATTESTATION_VERIFYING", scenarioId });
+      try {
+        const result = await verifyAttestationApi({
+          outcome: runState.data.outcome,
+          attestation: runState.attestation,
+          ...(trustedPublicKeyB64 ? { trusted_public_key_b64: trustedPublicKeyB64 } : {}),
+        });
+        if (!mountedRef.current) {
+          return;
+        }
+        dispatch({ type: "ATTESTATION_VERIFIED", scenarioId, data: result.data });
+      } catch (error) {
+        if (!mountedRef.current) {
+          return;
+        }
+        dispatch({ type: "ATTESTATION_ERROR", scenarioId, error: toApiErrorInfo(error) });
+      }
+    },
+    [],
+  );
+
   const openEvidence = useCallback((evidenceId: string, scenarioId?: string) => {
     const targetScenarioId = scenarioId ?? stateRef.current.selectedScenarioId;
     if (!targetScenarioId || !evidenceId) {
@@ -374,7 +431,9 @@ export function InvestigationProvider({
       selectScenario,
       loadManifest,
       runInvestigation,
+      runLiveInvestigation,
       runReplay,
+      checkAttestation,
       openEvidence,
       closeEvidence,
     }),
@@ -385,7 +444,9 @@ export function InvestigationProvider({
       selectScenario,
       loadManifest,
       runInvestigation,
+      runLiveInvestigation,
       runReplay,
+      checkAttestation,
       openEvidence,
       closeEvidence,
     ],
@@ -397,6 +458,7 @@ export function InvestigationProvider({
 const IDLE_MANIFEST: ManifestState = { status: "idle" };
 const IDLE_INVESTIGATION: InvestigationRunState = { status: "idle" };
 const IDLE_REPLAY: ReplayState = { status: "idle" };
+const IDLE_ATTESTATION: AttestationCheckState = { status: "idle" };
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useInvestigation(): InvestigationContextValue {
@@ -423,6 +485,14 @@ export function selectInvestigationState(
 // eslint-disable-next-line react-refresh/only-export-components
 export function selectReplayState(state: AppState, scenarioId: string): ReplayState {
   return state.replaysById[scenarioId] ?? IDLE_REPLAY;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function selectAttestationState(
+  state: AppState,
+  scenarioId: string,
+): AttestationCheckState {
+  return state.attestationsById[scenarioId] ?? IDLE_ATTESTATION;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

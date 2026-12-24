@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useParams } from "react-router-dom";
-import { History, Loader2 } from "lucide-react";
+import { History, Loader2, ShieldCheck } from "lucide-react";
 
 import {
   HypothesisTransitions,
@@ -10,6 +10,7 @@ import {
 } from "../components/replay";
 import { Badge, Button, Card, EmptyState, ErrorBanner } from "../components/ui";
 import {
+  selectAttestationState,
   selectInvestigationState,
   selectReplayState,
   useInvestigation,
@@ -17,9 +18,10 @@ import {
 
 export function ReplayTab() {
   const { scenarioId = "" } = useParams<{ scenarioId: string }>();
-  const { state, runReplay } = useInvestigation();
+  const { state, runReplay, checkAttestation } = useInvestigation();
   const runState = selectInvestigationState(state, scenarioId);
   const replayState = selectReplayState(state, scenarioId);
+  const attestationState = selectAttestationState(state, scenarioId);
 
   const evidenceIdSet = useMemo(() => {
     if (runState.status !== "completed") {
@@ -126,6 +128,81 @@ export function ReplayTab() {
             void runReplay(scenarioId, replayState.mode);
           }}
         />
+      ) : null}
+
+      {runState.attestation ? (
+        <Card className="flex flex-col gap-3 border-l-2 border-l-verified">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-verified" aria-hidden="true" />
+                <h2 className="text-sm font-semibold text-text-primary">
+                  Ed25519 Report Attestation
+                </h2>
+                <Badge tone="verified" mono>
+                  {runState.attestation.payload.algorithm}
+                </Badge>
+                <Badge tone="warning" mono>
+                  {runState.attestation.signer_trust}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-text-secondary">
+                Binds diagnosis, root-cause claim, confidence, full evidence entries (summaries,
+                metadata, provenance), hypotheses, counterfactuals, timeline, blast radius, and
+                trace digest. Key ID:{" "}
+                <span className="font-technical text-text-primary">
+                  {runState.attestation.payload.key_id}
+                </span>
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={attestationState.status === "verifying"}
+              onClick={() => {
+                void checkAttestation(scenarioId);
+              }}
+            >
+              {attestationState.status === "verifying" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              Verify Ed25519 Signature
+            </Button>
+          </div>
+          {attestationState.status === "verified" ? (
+            <div className="border-t border-border-subtle pt-3 text-xs text-text-secondary">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={attestationState.data.valid ? "verified" : "danger"} mono>
+                  {attestationState.data.valid ? "signature valid" : "verification failed"}
+                </Badge>
+                <Badge tone="neutral" mono>
+                  trust: {attestationState.data.key_trust}
+                </Badge>
+                <span className="font-technical text-text-muted">
+                  {attestationState.data.bindings_checked.length} bindings checked
+                </span>
+              </div>
+              {attestationState.data.key_trust === "embedded_untrusted_key" ? (
+                <p className="mt-1.5 text-xs text-text-muted">
+                  Verified against the key embedded in this attestation. Pin the public key
+                  out-of-band to authenticate signer identity.
+                </p>
+              ) : null}
+              {attestationState.data.mismatches.length > 0 ? (
+                <ul className="mt-1.5 list-disc pl-4 text-danger">
+                  {attestationState.data.mismatches.map((msg) => (
+                    <li key={msg}>{msg}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+          {attestationState.status === "error" ? (
+            <ErrorBanner title="Attestation verification failed" error={attestationState.error} />
+          ) : null}
+        </Card>
       ) : null}
 
       {replayState.status === "verified" ? (

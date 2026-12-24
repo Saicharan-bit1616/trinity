@@ -47,10 +47,10 @@ export function ProgressBar({
         aria-valuemax={safeMax}
         aria-valuenow={clampedValue}
         aria-valuetext={valueText}
-        className="h-2 w-full overflow-hidden rounded-full border border-border-subtle bg-surface-2"
+        className="h-2 w-full overflow-hidden rounded-[2px] border border-border-subtle bg-surface-2"
       >
         <div
-          className={`transition-ui h-full rounded-full ${FILL_CLASS[tone]}`}
+          className={`transition-ui h-full rounded-[1px] ${FILL_CLASS[tone]}`}
           style={{ width: `${percent}%` }}
         />
       </div>

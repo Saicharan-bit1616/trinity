@@ -2,12 +2,18 @@ import { ApiError } from "./errors";
 import { extractRawReplaySlices, isRawJsonObject, type RawReplaySlices } from "./rawJson";
 import type {
   ApiResult,
+  AttestationVerificationResult,
   ErrorResponse,
   HealthResponse,
   InvestigateRequest,
   InvestigateResponse,
+  InvestigationOutcome,
+  LiveInvestigateRequest,
+  LiveInvestigateResponse,
+  LiveStatusResponse,
   ReplayRequest,
   ReplayResponse,
+  ReportAttestation,
   ScenarioListResponse,
   ScenarioManifestResponse,
 } from "./types";
@@ -520,7 +526,7 @@ async function requestJson<T>(
         kind: "network",
         status: null,
         code: "network_error",
-        message: "Unable to reach the TRINITY backend API.",
+        message: "Unable to reach the TRACEFORGE backend API.",
         requestId: null,
       },
       { cause: error },
@@ -541,7 +547,7 @@ async function requestJson<T>(
         kind: "network",
         status: response.status,
         code: "response_read_error",
-        message: "Failed to read the response body from the TRINITY backend API.",
+        message: "Failed to read the response body from the TRACEFORGE backend API.",
         requestId,
       },
       { cause: error },
@@ -716,6 +722,100 @@ export async function replayRaw(
       signal: options?.signal,
     },
     isReplayResponse,
+  );
+  return { data, requestId };
+}
+
+function isLiveStatusResponse(value: unknown): value is LiveStatusResponse {
+  return (
+    isRecord(value) &&
+    isBoolean(value.configured) &&
+    isBoolean(value.reachable) &&
+    value.source === "prometheus" &&
+    isString(value.target_service_hint) &&
+    value.fallback === "offline_bundles" &&
+    isString(value.message)
+  );
+}
+
+function isReportAttestation(value: unknown): value is ReportAttestation {
+  return (
+    isRecord(value) &&
+    isRecord(value.payload) &&
+    value.payload.algorithm === "Ed25519" &&
+    isString(value.payload.key_id) &&
+    isString(value.signature_b64) &&
+    isString(value.public_key_b64) &&
+    isString(value.signer_trust) &&
+    isString(value.scope)
+  );
+}
+
+function isLiveInvestigateResponse(value: unknown): value is LiveInvestigateResponse {
+  return (
+    isInvestigateResponse(value) &&
+    isRecord(value) &&
+    (value.source_mode === "live_prometheus" || value.source_mode === "custom_evidence") &&
+    isReportAttestation(value.attestation)
+  );
+}
+
+function isAttestationVerificationResult(value: unknown): value is AttestationVerificationResult {
+  return (
+    isRecord(value) &&
+    isBoolean(value.valid) &&
+    isBoolean(value.signature_valid) &&
+    isStringArray(value.bindings_checked) &&
+    isStringArray(value.mismatches) &&
+    isString(value.key_id) &&
+    isString(value.key_trust) &&
+    isString(value.scope)
+  );
+}
+
+export async function getLiveStatus(
+  options?: RequestOptions,
+): Promise<ApiResult<LiveStatusResponse>> {
+  const { data, requestId } = await requestJson(
+    "/live/status",
+    { method: "GET", signal: options?.signal },
+    isLiveStatusResponse,
+  );
+  return { data, requestId };
+}
+
+export async function investigateLive(
+  payload: LiveInvestigateRequest,
+  options?: RequestOptions,
+): Promise<ApiResult<LiveInvestigateResponse>> {
+  const { data, requestId } = await requestJson(
+    "/investigate/live",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal: options?.signal,
+    },
+    isLiveInvestigateResponse,
+  );
+  return { data, requestId };
+}
+
+export async function verifyAttestation(
+  payload: {
+    readonly outcome: InvestigationOutcome;
+    readonly attestation: ReportAttestation;
+    readonly trusted_public_key_b64?: string;
+  },
+  options?: RequestOptions,
+): Promise<ApiResult<AttestationVerificationResult>> {
+  const { data, requestId } = await requestJson(
+    "/verify-attestation",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal: options?.signal,
+    },
+    isAttestationVerificationResult,
   );
   return { data, requestId };
 }

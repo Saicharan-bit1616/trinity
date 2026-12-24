@@ -7,13 +7,15 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from trinity.connectors.base import ConnectorRecord
 from trinity.domain.analysis import (
     InvestigationBudget,
     InvestigationOutcome,
     ReplayVerification,
 )
-from trinity.domain.models import IncidentReport, TrustLevel
+from trinity.domain.models import IncidentReport, IncidentSignal, TrustLevel
 from trinity.domain.trace import InvestigationTrace
+from trinity.security.signing import ReportAttestation
 
 MAX_JSON_NESTING_DEPTH = 32
 MAX_REPLAY_EVENTS = 1000
@@ -189,3 +191,75 @@ class ReplayResponse(BaseModel):
     verification_scope: str = REPLAY_VERIFICATION_SCOPE
     report_fully_authenticated: Literal[False] = False
     limitations: tuple[str, ...] = ()
+
+
+MAX_CUSTOM_EVIDENCE_RECORDS = 50
+
+
+class LiveStatusResponse(BaseModel):
+    """Read-only availability summary for the server-configured Prometheus backend."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    configured: bool
+    reachable: bool
+    source: Literal["prometheus"] = "prometheus"
+    target_service_hint: str = "orders-api"
+    fallback: Literal["offline_bundles"] = "offline_bundles"
+    message: str
+
+
+class LiveInvestigateRequest(BaseModel):
+    """Request body for investigating a server-configured Prometheus service window."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    service: str = Field(
+        default="orders-api",
+        min_length=1,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+    )
+    lookback_minutes: int = Field(default=5, ge=1, le=60)
+    baseline_minutes: int = Field(default=20, ge=5, le=180)
+    budget: InvestigationBudget | None = None
+    random_seed: int = Field(default=0, ge=0, le=2_147_483_647)
+
+
+class CustomEvidenceInvestigateRequest(BaseModel):
+    """Generalized investigation request accepting arbitrary normalized evidence."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    bundle_id: str | None = Field(default=None, min_length=1, max_length=128)
+    signal: IncidentSignal
+    evidence_records: tuple[ConnectorRecord, ...] = Field(
+        min_length=1,
+        max_length=MAX_CUSTOM_EVIDENCE_RECORDS,
+    )
+    budget: InvestigationBudget | None = None
+    random_seed: int = Field(default=0, ge=0, le=2_147_483_647)
+
+
+class LiveInvestigateResponse(BaseModel):
+    """Investigation response enriched with source mode and full-report Ed25519 attestation."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    scenario_id: str = Field(min_length=1)
+    bundle_id: str = Field(min_length=1)
+    confidence_note: str = CONFIDENCE_SCORE_NOTE
+    outcome: InvestigationOutcome
+    markdown_report: str = Field(min_length=1)
+    source_mode: Literal["live_prometheus", "custom_evidence"]
+    attestation: ReportAttestation
+
+
+class VerifyAttestationRequest(BaseModel):
+    """Verify an Ed25519 attestation over a complete investigation outcome."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    outcome: InvestigationOutcome
+    attestation: ReportAttestation
+    trusted_public_key_b64: str | None = Field(default=None, min_length=1, max_length=128)

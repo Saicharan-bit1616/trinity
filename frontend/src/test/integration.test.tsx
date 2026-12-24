@@ -260,7 +260,7 @@ describe("Live backend integration flows (mocked HTTP boundary)", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("API: Connected · v0.3.0")).toBeInTheDocument();
+    expect((await screen.findAllByText("API: Connected · v0.3.0")).length).toBeGreaterThanOrEqual(1);
     unmount();
 
     const failMock = vi.fn().mockRejectedValueOnce(new TypeError("Connection refused"));
@@ -272,7 +272,7 @@ describe("Live backend integration flows (mocked HTTP boundary)", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("API: Disconnected")).toBeInTheDocument();
+    expect((await screen.findAllByText("API: Disconnected")).length).toBeGreaterThanOrEqual(1);
   });
 
   it("loads scenarios, prevents duplicate investigation posts, retains state, and sends original trace+report to replay", async () => {
@@ -342,7 +342,7 @@ describe("Live backend integration flows (mocked HTTP boundary)", () => {
     expect(screen.getByText("auth_permission_failure")).toBeInTheDocument();
 
     // Navigate into workspace
-    await user.click(screen.getByRole("button", { name: /Start investigation/i }));
+    await user.click(screen.getByRole("button", { name: /^Investigate$/i }));
     expect(await screen.findByText(/bundle: syn-auth-permission-failure/i)).toBeInTheDocument();
 
     // Start investigation twice rapidly -> only 1 POST /api/investigate
@@ -352,14 +352,14 @@ describe("Live backend integration flows (mocked HTTP boundary)", () => {
     await user.click(startBtn!);
     await user.click(startBtn!);
     expect(investigateCalls).toBe(1);
-    expect(screen.getByText(/does not stream live events/i)).toBeInTheDocument();
+    expect(screen.getByText(/no live streaming/i)).toBeInTheDocument();
 
     // Complete investigation
     expect(resolveInvestigate).not.toBeNull();
     resolveInvestigate!(jsonResponse(invPayload, 200, "req-inv-ok"));
 
     expect(await screen.findByText(/outcome: confirmed_likely/i)).toBeInTheDocument();
-    expect(screen.getByText(/heuristic: 0\.85 \(high\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/0\.85 \(high\)/i)).toBeInTheDocument();
 
     // Switch to Evidence tab -> real data retained
     await user.click(screen.getByRole("link", { name: "Evidence" }));
@@ -367,7 +367,7 @@ describe("Live backend integration flows (mocked HTTP boundary)", () => {
     expect(screen.getByText("Permission denied log line")).toBeInTheDocument();
 
     // Switch to Replay tab -> verify exact original trace + report payload & disclosures
-    await user.click(screen.getByRole("link", { name: "Replay" }));
+    await user.click(screen.getByRole("link", { name: "Forensic Replay" }));
     await user.click(await screen.findByRole("button", { name: /Verify Trace \+ Report/i }));
 
     await waitFor(() => {

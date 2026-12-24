@@ -4,6 +4,7 @@ import { ArrowRight, Clock, GitBranch, Sparkles } from "lucide-react";
 import type { InferredCausalLink, TimelineEvent } from "../../api";
 import { formatIdentifierLabel, formatUtcTimestamp } from "../../lib";
 import { Badge, Card, EmptyState } from "../ui";
+import { CausalTimelineTrack } from "../visualizations";
 import { EvidenceRefList } from "./EvidenceRefList";
 
 export interface CausalTimelineProps {
@@ -92,7 +93,14 @@ export function CausalTimeline({
             description="No timeline events were recorded for this investigation."
           />
         ) : (
-          <ol className="relative flex flex-col gap-3 border-l border-border-strong pl-5">
+          <>
+            <CausalTimelineTrack
+              scenarioId={scenarioId}
+              timeline={orderedEvents}
+              causalLinks={causalLinks}
+              evidenceIdSet={evidenceIdSet}
+            />
+            <ol className="relative flex flex-col gap-3 border-l border-border-strong pl-5">
             {orderedEvents.map((event) => {
               const hasValidDate = parseMillis(event.timestamp) !== null;
               return (
@@ -153,7 +161,8 @@ export function CausalTimeline({
                 </li>
               );
             })}
-          </ol>
+            </ol>
+          </>
         )}
       </section>
 

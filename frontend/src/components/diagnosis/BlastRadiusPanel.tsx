@@ -1,8 +1,10 @@
-import { ArrowRight, Radar } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowRight, Radar, X } from "lucide-react";
 
 import type { BlastRadiusAssessment } from "../../api";
 import { deriveConfidenceBand } from "../../lib";
 import { Badge, Card, EmptyState } from "../ui";
+import { BlastRadiusGraph } from "../visualizations";
 import { EvidenceRefList } from "./EvidenceRefList";
 
 export interface BlastRadiusPanelProps {
@@ -16,6 +18,34 @@ export function BlastRadiusPanel({
   blastRadius,
   evidenceIdSet,
 }: BlastRadiusPanelProps) {
+  const [selectedComponent, setSelectedComponent] = useState<string | null>(null);
+
+  const selectedRelations = useMemo(() => {
+    if (!blastRadius || !selectedComponent) {
+      return null;
+    }
+    const inbound = new Set<string>();
+    const outbound = new Set<string>();
+    for (const path of blastRadius.propagation_paths) {
+      for (let i = 0; i < path.length - 1; i++) {
+        const a = path[i];
+        const b = path[i + 1];
+        if (b === selectedComponent && a) {
+          inbound.add(a);
+        }
+        if (a === selectedComponent && b) {
+          outbound.add(b);
+        }
+      }
+    }
+    const tier = blastRadius.directly_affected_components.includes(selectedComponent)
+      ? "Directly observed impact"
+      : blastRadius.observed_downstream_components.includes(selectedComponent)
+        ? "Observed downstream"
+        : "Potential — unconfirmed exposure";
+    return { tier, inbound: Array.from(inbound), outbound: Array.from(outbound) };
+  }, [blastRadius, selectedComponent]);
+
   if (!blastRadius) {
     return (
       <section aria-labelledby="blast-radius-heading">
@@ -59,6 +89,41 @@ export function BlastRadiusPanel({
           </Badge>
         ) : null}
       </div>
+
+      <BlastRadiusGraph
+        blastRadius={blastRadius}
+        selectedComponent={selectedComponent}
+        onSelectComponent={setSelectedComponent}
+      />
+
+      {selectedComponent && selectedRelations ? (
+        <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3 border-brand/45 bg-surface-1 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="font-technical font-semibold text-text-primary">{selectedComponent}</span>
+            <Badge tone="brand" mono>{selectedRelations.tier}</Badge>
+            <span className="text-text-secondary">
+              Inbound:{" "}
+              <span className="font-technical text-text-primary">
+                {selectedRelations.inbound.length > 0 ? selectedRelations.inbound.join(", ") : "none"}
+              </span>
+            </span>
+            <span className="text-text-secondary">
+              Outbound:{" "}
+              <span className="font-technical text-text-primary">
+                {selectedRelations.outbound.length > 0 ? selectedRelations.outbound.join(", ") : "none"}
+              </span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSelectedComponent(null)}
+            aria-label="Clear selected component"
+            className="transition-ui inline-flex h-6 w-6 items-center justify-center rounded-[3px] text-text-muted hover:bg-surface-2 hover:text-text-primary"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </Card>
+      ) : null}
 
       <Card className="flex flex-col gap-4">
         <p className="text-sm leading-6 text-text-primary">{blastRadius.summary}</p>

@@ -37,7 +37,7 @@ export function EvidenceChip({
       type="button"
       onClick={() => openEvidence(evidenceId, scenarioId)}
       aria-label={`Inspect evidence ${evidenceId}`}
-      className={`transition-ui inline-flex items-center rounded-full border px-2.5 py-0.5 font-technical text-xs font-medium leading-5 ${TONE_CLASS[tone]} ${className}`.trim()}
+      className={`transition-ui inline-flex items-center rounded-[3px] border px-2 py-0.5 font-technical text-xs font-medium leading-5 ${TONE_CLASS[tone]} ${className}`.trim()}
     >
       {evidenceId}
     </button>

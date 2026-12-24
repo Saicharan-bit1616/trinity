@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+from typing import TYPE_CHECKING
 
 from trinity.domain.analysis import InvestigationOutcome
+
+if TYPE_CHECKING:
+    from trinity.security.signing import ReportAttestation
 
 
 class ReportFormatter:
@@ -16,7 +20,11 @@ class ReportFormatter:
         return json.dumps(outcome.model_dump(mode="json"), indent=2, sort_keys=False)
 
     @staticmethod
-    def render_markdown(outcome: InvestigationOutcome) -> str:
+    def render_markdown(
+        outcome: InvestigationOutcome,
+        *,
+        attestation: ReportAttestation | None = None,
+    ) -> str:
         """Render a clear, evidence-backed Markdown investigation report."""
         report = outcome.report
         diag = report.diagnosis
@@ -160,4 +168,26 @@ class ReportFormatter:
                 "",
             ]
         )
+        if attestation is not None:
+            lines.extend(
+                [
+                    "## Cryptographic Attestation (Ed25519)",
+                    "",
+                    f"- **Algorithm:** `{attestation.payload.algorithm}`",
+                    f"- **Key ID:** `{attestation.payload.key_id}`",
+                    f"- **Signer Trust:** `{attestation.signer_trust}`",
+                    f"- **Signed At:** `{attestation.payload.signed_at.isoformat()}`",
+                    f"- **Diagnosis SHA-256:** `{attestation.payload.diagnosis_sha256}`",
+                    (
+                        "- **Evidence Entries SHA-256:** "
+                        f"`{attestation.payload.evidence_entries_sha256}`"
+                    ),
+                    f"- **Trace Digest:** `{attestation.payload.trace_digest}`",
+                    (
+                        "- **Note:** Signature validity proves integrity under `key_id`. "
+                        "Trusted signer identity requires pinning `public_key_b64` out-of-band."
+                    ),
+                    "",
+                ]
+            )
         return "\n".join(lines)

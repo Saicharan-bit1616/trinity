@@ -1,5 +1,6 @@
 export {
   InvestigationProvider,
+  selectAttestationState,
   selectInvestigationState,
   selectManifestState,
   selectReplayState,
@@ -14,6 +15,7 @@ export {
   INITIAL_APP_STATE,
   type AppAction,
   type AppState,
+  type AttestationCheckState,
   type HealthState,
   type InvestigationRunState,
   type ManifestState,

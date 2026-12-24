@@ -176,13 +176,13 @@ export function RemediationPage() {
               Read-Only Engine (Level 1)
             </Badge>
           </div>
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl">
+          <h1 className="font-editorial mt-3 text-3xl font-normal tracking-[-0.015em] text-text-primary sm:text-[2.25rem]">
             Human-Controlled Remediation Architecture
           </h1>
           <p className="mt-2 text-sm leading-6 text-text-secondary sm:text-base">
-            This page previews the planned Level 2 workflow connecting TRINITY&apos;s verified
+            This page previews the planned Level 2 workflow connecting TRACEFORGE&apos;s verified
             Level 1 root-cause diagnosis to a human-reviewed change approval package. No
-            remediation backend endpoints exist yet, and TRINITY performs zero infrastructure writes.
+            remediation backend endpoints exist yet, and TRACEFORGE performs zero infrastructure writes.
           </p>
         </div>
 

@@ -75,7 +75,7 @@ function EvidenceIdGroup({
               <span
                 key={id}
                 aria-label={`Evidence ${id} unavailable`}
-                className="inline-flex items-center rounded-full border border-dashed border-border-strong bg-surface-2/60 px-2.5 py-0.5 font-technical text-xs text-text-muted"
+                className="inline-flex items-center rounded-[3px] border border-dashed border-border-strong bg-surface-2/60 px-2 py-0.5 font-technical text-xs text-text-muted"
               >
                 {id} (unavailable)
               </span>

@@ -1,9 +1,11 @@
 import type {
   ApiErrorInfo,
+  AttestationVerificationResult,
   HealthResponse,
   InvestigateResponse,
   RawReplaySlices,
   ReplayResponse,
+  ReportAttestation,
   ScenarioManifestResponse,
   ScenarioSummary,
 } from "../api";
@@ -57,6 +59,8 @@ export type InvestigationRunState =
       readonly requestId: string | null;
       /** Verbatim server JSON slices for lossless replay SHA-256 verification. */
       readonly rawReplaySlices: RawReplaySlices | null;
+      readonly sourceMode?: "offline_bundle" | "live_prometheus" | "custom_evidence";
+      readonly attestation?: ReportAttestation;
     }
   | {
       readonly status: "error";
@@ -78,6 +82,12 @@ export type ReplayState =
       readonly error: ApiErrorInfo;
     };
 
+export type AttestationCheckState =
+  | { readonly status: "idle" }
+  | { readonly status: "verifying" }
+  | { readonly status: "verified"; readonly data: AttestationVerificationResult }
+  | { readonly status: "error"; readonly error: ApiErrorInfo };
+
 export interface AppState {
   readonly health: HealthState;
   readonly scenarios: ScenariosState;
@@ -91,6 +101,7 @@ export interface AppState {
    */
   readonly investigationsById: Readonly<Record<string, InvestigationRunState>>;
   readonly replaysById: Readonly<Record<string, ReplayState>>;
+  readonly attestationsById: Readonly<Record<string, AttestationCheckState>>;
 }
 
 export const INITIAL_APP_STATE: AppState = {
@@ -102,6 +113,7 @@ export const INITIAL_APP_STATE: AppState = {
   manifestsById: {},
   investigationsById: {},
   replaysById: {},
+  attestationsById: {},
 };
 
 export type AppAction =
@@ -139,6 +151,8 @@ export type AppAction =
       readonly data: InvestigateResponse;
       readonly requestId: string | null;
       readonly rawReplaySlices: RawReplaySlices | null;
+      readonly sourceMode?: "offline_bundle" | "live_prometheus" | "custom_evidence";
+      readonly attestation?: ReportAttestation;
     }
   | {
       readonly type: "INVESTIGATION_ERROR";
@@ -161,6 +175,17 @@ export type AppAction =
       readonly type: "REPLAY_ERROR";
       readonly scenarioId: string;
       readonly mode: ReplayMode;
+      readonly error: ApiErrorInfo;
+    }
+  | { readonly type: "ATTESTATION_VERIFYING"; readonly scenarioId: string }
+  | {
+      readonly type: "ATTESTATION_VERIFIED";
+      readonly scenarioId: string;
+      readonly data: AttestationVerificationResult;
+    }
+  | {
+      readonly type: "ATTESTATION_ERROR";
+      readonly scenarioId: string;
       readonly error: ApiErrorInfo;
     }
   | {

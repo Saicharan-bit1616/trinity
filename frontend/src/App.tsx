@@ -30,8 +30,20 @@ const DiagnosisTab = lazy(() =>
 const ReplayTab = lazy(() =>
   import("./pages/ReplayTab").then((m) => ({ default: m.ReplayTab })),
 );
+const WorkflowTab = lazy(() =>
+  import("./pages/WorkflowTab").then((m) => ({ default: m.WorkflowTab })),
+);
+const MetricsTab = lazy(() =>
+  import("./pages/MetricsTab").then((m) => ({ default: m.MetricsTab })),
+);
 const RemediationPage = lazy(() =>
   import("./pages/RemediationPage").then((m) => ({ default: m.RemediationPage })),
+);
+const HttpStatusPage = lazy(() =>
+  import("./pages/HttpStatusPage").then((m) => ({ default: m.HttpStatusPage })),
+);
+const RedirectTransitionPage = lazy(() =>
+  import("./pages/RedirectTransitionPage").then((m) => ({ default: m.RedirectTransitionPage })),
 );
 
 function RouteLoadingFallback() {
@@ -64,6 +76,8 @@ export function App({ skipInitialHealthCheck = false }: AppProps) {
               <Route path="/scenarios" element={<ScenariosPage />} />
               <Route path="/investigate/:scenarioId" element={<WorkspaceLayout />}>
                 <Route index element={<Navigate to="diagnosis" replace />} />
+                <Route path="workflow" element={<WorkflowTab />} />
+                <Route path="metrics" element={<MetricsTab />} />
                 <Route path="progress" element={<ProgressTab />} />
                 <Route path="evidence" element={<EvidenceTab />} />
                 <Route path="hypotheses" element={<HypothesesTab />} />
@@ -71,7 +85,9 @@ export function App({ skipInitialHealthCheck = false }: AppProps) {
                 <Route path="replay" element={<ReplayTab />} />
               </Route>
               <Route path="/remediation" element={<RemediationPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="/redirect" element={<RedirectTransitionPage />} />
+              <Route path="/status/:code" element={<HttpStatusPage />} />
+              <Route path="*" element={<HttpStatusPage statusCode={404} />} />
             </Routes>
           </Suspense>
         </RouteErrorBoundary>

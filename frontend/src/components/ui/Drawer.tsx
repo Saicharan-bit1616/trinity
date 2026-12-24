@@ -111,7 +111,7 @@ export function Drawer({
             transition={{ duration: 0.18 }}
             onClick={onClose}
             aria-hidden="true"
-            className="fixed inset-0 bg-canvas/75 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-text-primary/25 backdrop-blur-[1.5px]"
           />
 
           <motion.div
@@ -124,7 +124,7 @@ export function Drawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className={`relative z-10 flex h-full w-full ${widthClass} flex-col border-l border-border-strong bg-surface-1 shadow-2xl focus:outline-none`}
+            className={`relative z-10 flex h-full w-full ${widthClass} flex-col border-l border-border-strong bg-surface-1 shadow-[0_12px_40px_rgb(33_31_27_/_0.12)] focus:outline-none`}
           >
             <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4">
               <div className="min-w-0">

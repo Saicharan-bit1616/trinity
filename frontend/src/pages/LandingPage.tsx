@@ -1,357 +1,617 @@
-import { motion } from "framer-motion";
+import { useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
-  Activity,
   ArrowDown,
   ArrowRight,
-  CheckCircle2,
-  Clock,
-  Compass,
   ExternalLink,
-  EyeOff,
-  FileCheck2,
-  GitCompareArrows,
-  History,
+  GitBranch,
+  GitFork,
   Lock,
-  RefreshCw,
-  Scale,
-  ShieldCheck,
 } from "lucide-react";
 
+import { FloatingLines } from "../components/effects/FloatingLines";
+import { WorkflowDiagram } from "../components/visualizations";
+import { Badge, buttonClassName } from "../components/ui";
+import { formatIdentifierLabel } from "../lib";
 import { useInvestigation } from "../state";
-import { Badge, Button, buttonClassName, Card, type BadgeTone } from "../components/ui";
 
 const REPO_URL = "https://github.com/Saicharan-bit1616/trinity";
+const FEATURED_WORKFLOW_ROUTE = "/investigate/auth_permission_failure/workflow";
 
-const WORKFLOW_STAGES = [
+const HOW_IT_WORKS_STEPS = [
   {
-    step: "01",
+    num: "01",
     title: "Detect",
-    description:
-      "Identify anomalies and classify incident severity and candidate failure domains from supplied evidence.",
-    icon: Activity,
+    status: "Level 1 · Live",
+    tone: "verified" as const,
+    body: "Classifies abnormal signals, assigns severity, and narrows affected components and failure domains.",
   },
   {
-    step: "02",
-    title: "Plan & Gather",
-    description:
-      "Select read-only investigation actions based on evidence gaps, source novelty, and information gain within bounded budgets.",
-    icon: Compass,
+    num: "02",
+    title: "Investigate",
+    status: "Level 1 · Live",
+    tone: "verified" as const,
+    body: "Gathers redacted read-only evidence adaptively based on open hypothesis gaps and bounded budgets.",
   },
   {
-    step: "03",
-    title: "Falsify",
-    description:
-      "Evaluate competing hypotheses and run counterfactual checks before accepting a leading explanation.",
-    icon: Scale,
+    num: "03",
+    title: "Diagnose",
+    status: "Level 1 · Live",
+    tone: "verified" as const,
+    body: "Weighs competing explanations, runs counterfactual checks, maps blast radius, and reports uncertainty.",
   },
   {
-    step: "04",
-    title: "Verify & Replay",
-    description:
-      "Reconstruct recorded decisions and verify investigation trace integrity against canonical digests.",
-    icon: History,
+    num: "04",
+    title: "Recommend",
+    status: "Level 2 · Planned",
+    tone: "warning" as const,
+    body: "Will draft targeted remediation options with risk, validation, and rollback plans tied to evidence IDs.",
+  },
+  {
+    num: "05",
+    title: "Human Approval",
+    status: "Mandatory Gate",
+    tone: "warning" as const,
+    body: "Requires explicit engineer review before any future infrastructure change could ever be executed.",
   },
 ] as const;
 
-const ENGINE_GUARANTEES = [
+const CORE_CAPABILITIES = [
   {
-    title: "Read-only investigation",
-    description:
-      "All investigation connectors and tools operate strictly read-only with no shell execution or source mutation.",
-    icon: Lock,
+    num: "01",
+    title: "Evidence Ledger",
+    scope: "live",
+    body: "Append-only record of inspected artifacts with provenance, timestamps, secret redaction, and SHA-256 content hashes.",
   },
   {
-    title: "Evidence provenance & content hashes",
-    description:
-      "Every finding references an immutable evidence ID with source location, timestamps, and SHA-256 content hashes.",
-    icon: FileCheck2,
+    num: "02",
+    title: "Competing Hypotheses",
+    scope: "live",
+    body: "Evaluates multiple candidate root causes side-by-side across supporting, refuting, and inconclusive evidence.",
   },
   {
-    title: "Secret redaction",
-    description:
-      "Sensitive credentials and tokens are masked before observations enter the append-only Evidence Ledger.",
-    icon: EyeOff,
+    num: "03",
+    title: "Adaptive Investigation",
+    scope: "live",
+    body: "Prioritizes unseen evidence sources by expected information gain within configured step, tool, and time budgets.",
   },
   {
-    title: "Competing hypotheses",
-    description:
-      "Tracks multiple candidate explanations with disjoint supporting, refuting, and inconclusive evidence IDs.",
-    icon: GitCompareArrows,
+    num: "04",
+    title: "Root Cause Diagnosis",
+    scope: "live",
+    body: "Produces structured diagnosis outcomes with explicit limitations and heuristic confidence disclosures.",
   },
   {
-    title: "Adaptive bounded budgets",
-    description:
-      "Prioritizes high-information actions while enforcing hard step, tool-call, and elapsed-time limits.",
-    icon: Compass,
+    num: "05",
+    title: "Timeline and Blast Radius",
+    scope: "live",
+    body: "Separates timestamped facts from inferred causal arcs and distinguishes direct, downstream, and unconfirmed impact.",
   },
   {
-    title: "Counterfactual verification",
-    description:
-      "Challenges the leading hypothesis on temporal ordering, contradictions, alternatives, and corroboration.",
-    icon: ShieldCheck,
+    num: "06",
+    title: "Counterfactual Verification",
+    scope: "live",
+    body: "Runs deterministic challenge checks attempting to falsify the leading explanation before concluding.",
   },
   {
-    title: "Forensic replay",
-    description:
-      "Reconstructs ordered actions, hypothesis transitions, and config hashes with explicit verification-scope disclosures.",
-    icon: History,
+    num: "07",
+    title: "Forensic Replay",
+    scope: "live",
+    body: "Replays recorded traces and raw JSON slices to verify consistency while disclosing unauthenticated narrative fields.",
+  },
+  {
+    num: "08",
+    title: "Human-Controlled Remediation",
+    scope: "planned",
+    body: "Planned Level 2 workflow for change proposals and engineer sign-off. Zero automated writes exist in this release.",
   },
 ] as const;
 
-function LiveHealthBannerBadge() {
-  const { state, checkHealth } = useInvestigation();
-  const { health } = state;
-
-  let tone: BadgeTone = "warning";
-  let dotClass = "bg-warning animate-pulse";
-  let label = "Checking backend health…";
-
-  if (health.status === "connected") {
-    tone = "verified";
-    dotClass = "bg-verified";
-    label = `Backend connected · engine v${health.data.engine_version} · api v${health.data.api_version}`;
-  } else if (health.status === "disconnected") {
-    tone = "danger";
-    dotClass = "bg-danger";
-    label = "Backend disconnected";
-  }
-
+/**
+ * Editorial structural schematic showing real TRACEFORGE concepts:
+ * evidence, competing hypotheses, adaptive decision loop, and diagnosis.
+ * Contains zero fabricated telemetry or fake percentages.
+ */
+function HeroInvestigationVisual({
+  totalScenarios,
+  totalArtifacts,
+}: {
+  readonly totalScenarios: number | null;
+  readonly totalArtifacts: number | null;
+}) {
   return (
-    <button
-      type="button"
-      onClick={() => {
-        void checkHealth();
-      }}
-      aria-label={`Live backend health: ${label}. Click to re-check.`}
-      className="transition-ui inline-flex max-w-full items-center rounded-xl text-left focus-visible:outline-offset-2 sm:rounded-full"
+    <div
+      aria-label="Schematic of TRACEFORGE evidence-first investigation process"
+      className="blueprint-grid flex flex-col border border-border-subtle border-t-2 border-t-brand bg-surface-1"
     >
-      <Badge tone={tone} mono className="rounded-xl text-left leading-5 sm:rounded-full">
-        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
-        <span className="break-words">{label}</span>
-        {health.status === "disconnected" ? (
-          <RefreshCw className="h-3 w-3 shrink-0" aria-hidden="true" />
-        ) : null}
-      </Badge>
-    </button>
+      <div className="flex items-center justify-between border-b border-border-subtle bg-surface-2/60 px-4 py-2.5 font-technical text-[10px] uppercase tracking-[0.1em]">
+        <span className="text-text-muted">Investigation Model · Conceptual</span>
+        <span className="text-verified">Read-Only</span>
+      </div>
+
+      <div className="p-4 sm:p-5">
+        <svg
+          viewBox="0 0 420 264"
+          role="img"
+          aria-label="Evidence ledger feeding competing hypotheses and adaptive decision loop into root-cause diagnosis"
+          className="h-auto w-full"
+        >
+          <defs>
+            <marker id="hero-arrow-stone" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#a8a092" />
+            </marker>
+            <marker id="hero-arrow-copper" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#b44e2b" />
+            </marker>
+          </defs>
+
+          {/* Column 1: Evidence Ledger */}
+          <rect x="6" y="18" width="136" height="58" rx="3" fill="#ffffff" stroke="#3f6b4b" strokeWidth="1.4" />
+          <text x="16" y="37" fill="#3f6b4b" fontSize="9" fontFamily="ui-monospace, monospace" letterSpacing="0.08em">
+            EVIDENCE
+          </text>
+          <text x="16" y="53" fill="#211f1b" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">
+            Evidence Ledger
+          </text>
+          <text x="16" y="67" fill="#726d63" fontSize="8.2" fontFamily="ui-monospace, monospace">
+            logs · metrics · diff
+          </text>
+
+          {/* Adaptive Decision Hub */}
+          <rect x="6" y="128" width="136" height="58" rx="3" fill="#fff8f5" stroke="#b44e2b" strokeWidth="1.6" />
+          <text x="16" y="147" fill="#b44e2b" fontSize="9" fontFamily="ui-monospace, monospace" letterSpacing="0.08em">
+            DECISION
+          </text>
+          <text x="16" y="163" fill="#211f1b" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">
+            Adaptive Planner
+          </text>
+          <text x="16" y="177" fill="#726d63" fontSize="8.2" fontFamily="ui-monospace, monospace">
+            info gain / budget
+          </text>
+
+          {/* Competing Hypotheses stacked */}
+          <rect x="184" y="14" width="118" height="44" rx="3" fill="#ffffff" stroke="#3f6b4b" strokeWidth="1.3" />
+          <text x="194" y="33" fill="#3f6b4b" fontSize="8.5" fontFamily="ui-monospace, monospace">SUPPORTED</text>
+          <text x="194" y="48" fill="#211f1b" fontSize="10.5" fontWeight="500" fontFamily="system-ui, sans-serif">Hypothesis A</text>
+
+          <rect x="184" y="68" width="118" height="44" rx="3" fill="#ffffff" stroke="#a83b35" strokeWidth="1.3" />
+          <text x="194" y="87" fill="#a83b35" fontSize="8.5" fontFamily="ui-monospace, monospace">REFUTED</text>
+          <text x="194" y="102" fill="#211f1b" fontSize="10.5" fontWeight="500" fontFamily="system-ui, sans-serif">Hypothesis B</text>
+
+          <rect x="184" y="122" width="118" height="44" rx="3" fill="#faf9f6" stroke="#8f6419" strokeWidth="1.3" strokeDasharray="4 3" />
+          <text x="194" y="141" fill="#8f6419" fontSize="8.5" fontFamily="ui-monospace, monospace">INCONCLUSIVE</text>
+          <text x="194" y="156" fill="#211f1b" fontSize="10.5" fontWeight="500" fontFamily="system-ui, sans-serif">Open Gap</text>
+
+          {/* Root Cause Diagnosis */}
+          <rect x="336" y="46" width="76" height="90" rx="3" fill="#ffffff" stroke="#211f1b" strokeWidth="1.6" />
+          <text x="374" y="75" textAnchor="middle" fill="#b44e2b" fontSize="8.5" fontFamily="ui-monospace, monospace">DIAG</text>
+          <text x="374" y="92" textAnchor="middle" fill="#211f1b" fontSize="10.5" fontWeight="600" fontFamily="system-ui, sans-serif">Root</text>
+          <text x="374" y="106" textAnchor="middle" fill="#211f1b" fontSize="10.5" fontWeight="600" fontFamily="system-ui, sans-serif">Cause</text>
+          <text x="374" y="123" textAnchor="middle" fill="#726d63" fontSize="8.5" fontFamily="ui-monospace, monospace">+ limits</text>
+
+          {/* Bottom verification strip */}
+          <rect x="184" y="200" width="228" height="42" rx="3" fill="#f2f0ea" stroke="#cfc9bc" strokeWidth="1.2" />
+          <text x="298" y="218" textAnchor="middle" fill="#211f1b" fontSize="10" fontWeight="600" fontFamily="system-ui, sans-serif">
+            Counterfactual Checks &amp; Forensic Replay
+          </text>
+          <text x="298" y="233" textAnchor="middle" fill="#5c5850" fontSize="8.5" fontFamily="ui-monospace, monospace">
+            SHA-256 hashes · read-only · zero writes
+          </text>
+
+          {/* Directional arrows */}
+          <path d="M 142 36 L 184 36" fill="none" stroke="#a8a092" strokeWidth="1.4" markerEnd="url(#hero-arrow-stone)" />
+          <path d="M 142 50 L 163 50 L 163 90 L 184 90" fill="none" stroke="#a8a092" strokeWidth="1.4" markerEnd="url(#hero-arrow-stone)" />
+          <path d="M 184 144 L 142 144" fill="none" stroke="#b44e2b" strokeWidth="1.5" markerEnd="url(#hero-arrow-copper)" />
+          <path d="M 74 128 L 74 76" fill="none" stroke="#b44e2b" strokeWidth="1.5" markerEnd="url(#hero-arrow-copper)" />
+          <text x="80" y="106" fill="#b44e2b" fontSize="8.5" fontFamily="ui-monospace, monospace">next read</text>
+
+          <path d="M 302 36 L 318 36 L 318 76 L 336 76" fill="none" stroke="#a8a092" strokeWidth="1.4" markerEnd="url(#hero-arrow-stone)" />
+          <path d="M 302 90 L 336 90" fill="none" stroke="#a8a092" strokeWidth="1.4" markerEnd="url(#hero-arrow-stone)" />
+          <path d="M 302 144 L 318 144 L 318 106 L 336 106" fill="none" stroke="#8f6419" strokeWidth="1.3" strokeDasharray="4 3" markerEnd="url(#hero-arrow-stone)" />
+
+          <path d="M 374 136 L 374 200" fill="none" stroke="#a8a092" strokeWidth="1.4" markerEnd="url(#hero-arrow-stone)" />
+        </svg>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface-2/50 px-4 py-2 font-technical text-[11px] text-text-muted">
+        <span>
+          {totalScenarios !== null
+            ? `${totalScenarios} live demo bundles · ${totalArtifacts} artifacts`
+            : "Connecting to live scenario registry…"}
+        </span>
+        <Link to="/scenarios" className="font-medium text-brand hover:underline">
+          Browse registry →
+        </Link>
+      </div>
+    </div>
   );
 }
 
 export function LandingPage() {
-  const handleScrollToWorkflow = () => {
-    const target = document.getElementById("workflow");
-    if (!target) {
+  const { state, loadScenarios } = useInvestigation();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadScenarios({ signal: controller.signal });
+    return () => {
+      controller.abort();
+    };
+  }, [loadScenarios]);
+
+  const featuredScenarios = useMemo(() => {
+    if (state.scenarios.status !== "loaded") {
+      return [];
+    }
+    const preferred = [
+      "auth_permission_failure",
+      "data_pipeline_failure",
+      "ambiguous_insufficient_evidence",
+    ];
+    const picked = preferred
+      .map((id) =>
+        state.scenarios.status === "loaded"
+          ? state.scenarios.scenarios.find((s) => s.scenario_id === id)
+          : undefined,
+      )
+      .filter((item): item is NonNullable<typeof item> => item !== undefined);
+    return picked.length > 0 ? picked : state.scenarios.scenarios.slice(0, 3);
+  }, [state.scenarios]);
+
+  const completedScenarioId = useMemo(() => {
+    for (const [sid, run] of Object.entries(state.investigationsById)) {
+      if (run.status === "completed") {
+        return sid;
+      }
+    }
+    return null;
+  }, [state.investigationsById]);
+
+  const totalScenarios = state.scenarios.status === "loaded" ? state.scenarios.scenarios.length : null;
+  const totalArtifacts =
+    state.scenarios.status === "loaded"
+      ? state.scenarios.scenarios.reduce((acc, s) => acc + s.artifact_count, 0)
+      : null;
+
+  const handleScrollTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) {
       return;
     }
-    const prefersReduced =
+    const reduced =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    target.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "start" });
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   };
 
   return (
-    <div className="flex flex-col gap-16 pb-6">
-      {/* Hero */}
-      <motion.section
-        aria-label="Product overview"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="flex flex-col items-start gap-6 pt-4 sm:pt-10"
-      >
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Badge tone="brand" mono>
-            <Lock className="h-3 w-3" aria-hidden="true" />
-            TRINITY
-          </Badge>
-          <LiveHealthBannerBadge />
-        </div>
-
-        <div className="max-w-4xl">
-          <p className="text-sm font-medium tracking-[0.04em] text-brand">
-            Evidence-First Autonomous Incident Investigation Framework
-          </p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-text-primary sm:text-6xl">
-            Don&apos;t guess. Investigate. Prove.
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-text-secondary sm:text-lg sm:leading-8">
-            Incident triage breaks down when teams jump from correlation to ungrounded guesses or
-            give automated tools unsafe write access. TRINITY investigates portable, read-only
-            incident bundles, weighs competing hypotheses, verifies contradictions, and reports
-            uncertainty honestly.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/scenarios" className={buttonClassName("primary", "md")}>
-            Explore Scenarios
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-          <Button variant="secondary" onClick={handleScrollToWorkflow}>
-            How It Works
-            <ArrowDown className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </motion.section>
-
-      {/* Investigation workflow */}
+    <div className="flex flex-col gap-16 pb-8">
+      {/* 1. Hero section with subtle warm-paper FloatingLines atmosphere */}
       <section
-        id="workflow"
-        aria-labelledby="workflow-heading"
-        className="scroll-mt-24 flex flex-col gap-6"
+        aria-label="Product overview"
+        className="relative overflow-hidden border-b border-border-subtle pb-12 pt-4 lg:pt-8"
       >
-        <div className="max-w-2xl">
-          <p className="font-technical text-xs uppercase tracking-[0.1em] text-brand">
-            Investigation Workflow
-          </p>
-          <h2
-            id="workflow-heading"
-            className="mt-2 text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl"
+        <FloatingLines
+          linesGradient={["#B44E2B", "#963F22", "#C78B70"]}
+          enabledWaves={["top", "middle", "bottom"]}
+          lineCount={[8, 10, 7]}
+          lineDistance={[7, 6, 8]}
+          lineStyle="solid"
+          lineWidth={0.8}
+          glow={0.35}
+          brightness={0.65}
+          animationSpeed={0.35}
+          amplitude={0.8}
+          depthOfField={0.45}
+          edgeFade={0.65}
+          interactive
+          bendRadius={5}
+          bendStrength={-0.35}
+          mouseDamping={0.05}
+          parallax
+          parallaxStrength={0.12}
+          clickSwirl
+          intro
+          lightMode
+          opacity={0.65}
+          dpr={1.5}
+        />
+
+        <div className="relative z-10 grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.95fr)] lg:items-center">
+          <div className="flex flex-col items-start gap-5">
+            <div className="flex flex-wrap items-center gap-3 font-technical text-[11px] text-text-muted">
+              <span className="inline-flex items-center gap-1.5 text-verified">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                Read-only engine
+              </span>
+              <span className="hidden sm:inline" aria-hidden="true">·</span>
+              <span>
+                {state.health.status === "connected"
+                  ? `Backend connected · engine v${state.health.data.engine_version}`
+                  : state.health.status === "disconnected"
+                    ? "Backend disconnected"
+                    : "Checking backend…"}
+              </span>
+            </div>
+
+            <div>
+              <p className="font-technical text-xs uppercase tracking-[0.12em] text-brand">
+                TRACEFORGE · Evidence-First Autonomous Incident Investigation
+              </p>
+              <h1 className="font-editorial mt-3 text-[2.45rem] font-normal leading-[1.06] tracking-[-0.02em] text-text-primary sm:text-[3.5rem]">
+                Don&apos;t guess. Investigate. Prove.
+              </h1>
+              <p className="mt-4 max-w-xl text-[15px] leading-7 text-text-secondary">
+                TRACEFORGE inspects logs, metrics, configuration, and code diffs inside read-only
+                incident bundles. It evaluates competing hypotheses, verifies contradictions, and
+                states uncertainty plainly — with zero automated infrastructure writes.
+              </p>
+            </div>
+
+            <div className="flex w-full flex-col gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  to="/scenarios"
+                  data-cursor-label="Investigate"
+                  className={`cursor-target ${buttonClassName("primary", "md")}`}
+                >
+                  Start Investigation
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <button
+                  type="button"
+                  data-cursor-label="Explore"
+                  onClick={() => handleScrollTo("how-it-works")}
+                  className={`cursor-target ${buttonClassName("secondary", "md")}`}
+                >
+                  Explore Platform
+                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <Link
+                to={FEATURED_WORKFLOW_ROUTE}
+                data-cursor-label="Explore workflow"
+                className="cursor-target transition-ui group flex w-full max-w-md items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border-strong border-l-2 border-l-verified bg-surface-1/95 px-4 py-3 hover:border-verified hover:bg-surface-2/80"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-verified/35 bg-verified/[0.08] text-verified">
+                    <GitFork className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-[13px] font-semibold text-text-primary">
+                      Explore Interactive Workflow
+                    </span>
+                    <span className="block font-technical text-[11px] text-text-muted">
+                      Explore how an investigation unfolds
+                    </span>
+                  </div>
+                </div>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-verified transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            </div>
+          </div>
+
+          <HeroInvestigationVisual
+            totalScenarios={totalScenarios}
+            totalArtifacts={totalArtifacts}
+          />
+        </div>
+      </section>
+
+      {/* 2. How it works */}
+      <section id="how-it-works" aria-labelledby="how-it-works-heading" className="scroll-mt-8 flex flex-col gap-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="max-w-2xl">
+            <p className="font-technical text-[10px] uppercase tracking-[0.14em] text-text-muted">
+              How It Works
+            </p>
+            <h2
+              id="how-it-works-heading"
+              className="font-editorial mt-1.5 text-2xl font-normal tracking-[-0.015em] text-text-primary sm:text-[1.85rem]"
+            >
+              From noisy signal to evidence-backed diagnosis
+            </h2>
+          </div>
+          <Link
+            to={FEATURED_WORKFLOW_ROUTE}
+            data-cursor-label="Explore workflow"
+            className={`cursor-target ${buttonClassName("secondary", "sm")}`}
           >
-            Four auditable stages from signal to verified trace
-          </h2>
+            <GitFork className="h-3.5 w-3.5 text-verified" aria-hidden="true" />
+            Open Interactive Workflow
+          </Link>
         </div>
 
-        <ol className="grid gap-4 lg:grid-cols-4">
-          {WORKFLOW_STAGES.map(({ step, title, description, icon: Icon }, index) => (
-            <motion.li
-              key={step}
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.25, delay: index * 0.05 }}
-              className="relative flex"
-            >
-              <Card className="flex w-full flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] border border-brand/35 bg-brand/10 text-brand">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="font-technical text-xs font-medium text-text-muted">
-                    {step}
-                  </span>
-                </div>
-                <h3 className="text-base font-semibold text-text-primary">{title}</h3>
-                <p className="text-sm leading-6 text-text-secondary">{description}</p>
-              </Card>
-
-              {index < WORKFLOW_STAGES.length - 1 ? (
-                <ArrowRight
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-3 top-1/2 z-10 hidden h-4 w-4 -translate-y-1/2 text-text-muted lg:block"
-                />
-              ) : null}
-            </motion.li>
+        <ol className="grid gap-px border border-border-subtle bg-border-subtle sm:grid-cols-2 lg:grid-cols-5">
+          {HOW_IT_WORKS_STEPS.map((step) => (
+            <li key={step.num} className="flex flex-col gap-2.5 bg-surface-1 p-5">
+              <div className="flex items-center justify-between gap-2 font-technical text-[10px]">
+                <span className="text-text-muted">{step.num}</span>
+                <Badge tone={step.tone} mono>
+                  {step.status}
+                </Badge>
+              </div>
+              <h3 className="text-sm font-semibold text-text-primary">{step.title}</h3>
+              <p className="text-xs leading-5 text-text-secondary">{step.body}</p>
+            </li>
           ))}
         </ol>
       </section>
 
-      {/* Engine trust & capability guarantees */}
-      <section aria-labelledby="guarantees-heading" className="flex flex-col gap-6">
-        <div className="max-w-2xl">
-          <p className="font-technical text-xs uppercase tracking-[0.1em] text-verified">
-            Engine Guarantees
-          </p>
-          <h2
-            id="guarantees-heading"
-            className="mt-2 text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl"
+      {/* 3. Interactive Workflow Diagram */}
+      <section id="workflow" aria-labelledby="workflow-heading" className="scroll-mt-8">
+        <WorkflowDiagram activeScenarioId={completedScenarioId} />
+      </section>
+
+      {/* 4. Core capabilities */}
+      <section aria-labelledby="capabilities-heading" className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="max-w-2xl">
+            <p className="font-technical text-[10px] uppercase tracking-[0.14em] text-text-muted">
+              Core Capabilities
+            </p>
+            <h2
+              id="capabilities-heading"
+              className="font-editorial mt-1.5 text-2xl font-normal tracking-[-0.015em] text-text-primary sm:text-[1.85rem]"
+            >
+              Built for auditability, not black-box guesses
+            </h2>
+          </div>
+          <Link
+            to="/scenarios"
+            data-cursor-label="Explore"
+            className={`cursor-target ${buttonClassName("secondary", "sm")}`}
           >
-            Built around verifiability, not black-box confidence
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-text-secondary">
-            These capabilities are implemented in the Python investigation engine and exposed
-            progressively through the workspace interface.
-          </p>
+            Browse Scenarios
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {ENGINE_GUARANTEES.map(({ title, description, icon: Icon }) => (
-            <Card key={title} padding="sm" className="flex flex-col gap-2">
-              <div className="flex items-center gap-2.5">
-                <Icon className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
+        <div className="grid gap-x-8 gap-y-7 border-t border-border-subtle pt-6 sm:grid-cols-2 lg:grid-cols-4">
+          {CORE_CAPABILITIES.map((cap) => (
+            <div key={cap.num} className="flex flex-col gap-2 border-l border-border-strong pl-4">
+              <div className="flex items-center justify-between font-technical text-[10px]">
+                <span className="text-text-muted">{cap.num}</span>
+                <span className={cap.scope === "live" ? "text-verified" : "text-warning"}>
+                  {cap.scope === "live" ? "Level 1" : "Level 2 · Planned"}
+                </span>
               </div>
-              <p className="text-sm leading-6 text-text-secondary">{description}</p>
-            </Card>
+              <h3 className="text-sm font-semibold text-text-primary">{cap.title}</h3>
+              <p className="text-[13px] leading-6 text-text-secondary">{cap.body}</p>
+            </div>
           ))}
         </div>
       </section>
 
-      {/* Honest status split */}
-      <section aria-labelledby="status-heading" className="grid gap-4 lg:grid-cols-2">
-        <Card className="flex flex-col gap-4 border-verified/25">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="status-heading" className="text-base font-semibold text-text-primary">
-              Available now
-            </h2>
-            <Badge tone="verified" mono>
-              Level 1
-            </Badge>
-          </div>
-          <ul className="flex flex-col gap-2.5 text-sm text-text-secondary">
-            {[
-              "Real engine-backed incident investigation via FastAPI",
-              "Seven synthetic, reproducible incident bundles with manifest inspection",
-              "Append-only Evidence Ledger with provenance, hashes, and redaction metadata",
-              "Competing hypothesis evaluation with supporting, refuting, and inconclusive links",
-              "Forensic replay verification with explicit scope disclosures",
-            ].map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-verified"
-                  aria-hidden="true"
-                />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card className="flex flex-col gap-4 border-warning/25">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-text-primary">Planned for Level 2</h2>
-            <Badge tone="warning" mono>
-              Future Phase
-            </Badge>
-          </div>
-          <ul className="flex flex-col gap-2.5 text-sm text-text-secondary">
-            {[
-              "Remediation recommendations linked directly to verified evidence IDs",
-              "Human approval packages for reviewing proposed changes before action",
-            ].map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-auto border-t border-border-subtle pt-3 text-xs leading-5 text-text-muted">
-            Remediation execution is not implemented. TRINITY operates strictly read-only.
+      {/* 5. Evidence-first approach */}
+      <section aria-labelledby="evidence-first-heading" className="flex flex-col gap-6">
+        <div className="max-w-2xl">
+          <p className="font-technical text-[10px] uppercase tracking-[0.14em] text-text-muted">
+            Evidence-First Approach
           </p>
-        </Card>
+          <h2
+            id="evidence-first-heading"
+            className="font-editorial mt-1.5 text-2xl font-normal tracking-[-0.015em] text-text-primary sm:text-[1.85rem]"
+          >
+            Separating fact, inference, and uncertainty
+          </h2>
+        </div>
+
+        <div className="grid gap-px border border-border-subtle bg-border-subtle lg:grid-cols-3">
+          <div className="flex flex-col gap-2.5 bg-surface-1 p-6">
+            <span className="font-technical text-[11px] font-semibold uppercase tracking-[0.08em] text-verified">
+              Observed Evidence
+            </span>
+            <h3 className="text-sm font-semibold text-text-primary">Solid, provenance-backed records</h3>
+            <p className="text-[13px] leading-6 text-text-secondary">
+              Every log excerpt, config diff, or metric snapshot carries a stable evidence ID,
+              source path, timestamp (or explicit null), redaction status, and SHA-256 content hash.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2.5 bg-surface-1 p-6">
+            <span className="font-technical text-[11px] font-semibold uppercase tracking-[0.08em] text-warning">
+              Inferred Relationships
+            </span>
+            <h3 className="text-sm font-semibold text-text-primary">Dashed causal arcs &amp; exposure</h3>
+            <p className="text-[13px] leading-6 text-text-secondary">
+              Temporal or structural correlations and potentially exposed dependencies are always
+              drawn with dashed styling so they are never mistaken for directly observed failures.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2.5 bg-surface-1 p-6">
+            <span className="font-technical text-[11px] font-semibold uppercase tracking-[0.08em] text-brand">
+              Explicit Uncertainty
+            </span>
+            <h3 className="text-sm font-semibold text-text-primary">Honest limits over false confidence</h3>
+            <p className="text-[13px] leading-6 text-text-secondary">
+              When data is ambiguous, TRACEFORGE reports <span className="font-technical">insufficient_evidence</span>.
+              Confidence scores are heuristic rankings (0.05–0.92), never calibrated probabilities.
+            </p>
+          </div>
+        </div>
       </section>
 
-      {/* Repository link band */}
+      {/* Featured live demo bundles */}
+      {featuredScenarios.length > 0 ? (
+        <section aria-labelledby="demo-bundles-heading" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="demo-bundles-heading" className="text-sm font-semibold text-text-primary">
+              Reproducible Demo Incident Bundles
+            </h2>
+            <Link to="/scenarios" className="font-technical text-xs text-brand hover:underline">
+              View all{totalScenarios !== null ? ` (${totalScenarios})` : ""} →
+            </Link>
+          </div>
+          <div className="grid gap-px border border-border-subtle bg-border-subtle md:grid-cols-3">
+            {featuredScenarios.map((sc) => (
+              <Link
+                key={sc.scenario_id}
+                to={`/investigate/${encodeURIComponent(sc.scenario_id)}/workflow`}
+                data-cursor-label="Explore workflow"
+                className="cursor-target transition-ui group flex flex-col justify-between gap-3 bg-surface-1 p-5 hover:bg-surface-2"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-technical text-[10px] uppercase tracking-[0.08em] text-text-muted">
+                      {sc.artifact_count} artifacts
+                    </span>
+                    <GitBranch className="h-3.5 w-3.5 text-text-muted group-hover:text-brand" aria-hidden="true" />
+                  </div>
+                  <p className="mt-2 text-sm font-semibold text-text-primary">{sc.name}</p>
+                  <p className="mt-1 font-technical text-[11px] text-text-muted">
+                    {sc.evidence_categories.map(formatIdentifierLabel).join(" · ")}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 font-technical text-xs text-brand">
+                  Open workspace
+                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Final CTA */}
       <section
-        aria-label="Source repository"
-        className="flex flex-col items-start justify-between gap-3 rounded-[var(--radius-card-lg)] border border-border-subtle bg-surface-1 px-5 py-4 sm:flex-row sm:items-center"
+        aria-label="Get started"
+        className="flex flex-col items-start justify-between gap-6 border border-border-subtle border-l-2 border-l-brand bg-surface-1 p-6 sm:flex-row sm:items-center sm:p-8"
       >
-        <div>
-          <p className="text-sm font-medium text-text-primary">Open-source repository</p>
-          <p className="font-technical text-xs text-text-muted">
-            github.com/Saicharan-bit1616/trinity
+        <div className="max-w-xl">
+          <h2 className="font-editorial text-2xl font-normal tracking-[-0.015em] text-text-primary">
+            Run a real read-only investigation
+          </h2>
+          <p className="mt-1.5 text-sm leading-6 text-text-secondary">
+            Explore all seven synthetic incident scenarios, inspect redacted evidence records, walk
+            the interactive orchestration graph, and verify recorded trace replay.
           </p>
         </div>
-        <a
-          href={REPO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="transition-ui inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border-strong bg-surface-2 px-3.5 py-2 text-xs font-medium text-text-primary hover:border-border-active hover:bg-elevated"
-        >
-          View on GitHub
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        </a>
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <Link
+            to="/scenarios"
+            data-cursor-label="Investigate"
+            className={`cursor-target ${buttonClassName("primary", "md")}`}
+          >
+            Start Investigation
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-cursor-label="Open"
+            className={`cursor-target ${buttonClassName("secondary", "md")}`}
+          >
+            GitHub
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        </div>
       </section>
     </div>
   );

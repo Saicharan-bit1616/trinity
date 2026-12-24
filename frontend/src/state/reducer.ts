@@ -118,7 +118,13 @@ export function appReducer(state: AppState, action: AppAction): AppState {
             data: action.data,
             requestId: action.requestId,
             rawReplaySlices: action.rawReplaySlices,
+            ...(action.sourceMode !== undefined ? { sourceMode: action.sourceMode } : {}),
+            ...(action.attestation !== undefined ? { attestation: action.attestation } : {}),
           },
+        },
+        attestationsById: {
+          ...state.attestationsById,
+          [action.scenarioId]: { status: "idle" },
         },
       };
     case "INVESTIGATION_ERROR": {
@@ -172,6 +178,30 @@ export function appReducer(state: AppState, action: AppAction): AppState {
             mode: action.mode,
             error: action.error,
           },
+        },
+      };
+    case "ATTESTATION_VERIFYING":
+      return {
+        ...state,
+        attestationsById: {
+          ...state.attestationsById,
+          [action.scenarioId]: { status: "verifying" },
+        },
+      };
+    case "ATTESTATION_VERIFIED":
+      return {
+        ...state,
+        attestationsById: {
+          ...state.attestationsById,
+          [action.scenarioId]: { status: "verified", data: action.data },
+        },
+      };
+    case "ATTESTATION_ERROR":
+      return {
+        ...state,
+        attestationsById: {
+          ...state.attestationsById,
+          [action.scenarioId]: { status: "error", error: action.error },
         },
       };
     case "OPEN_EVIDENCE":

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,30 +29,40 @@ describe("AppShell and routes", () => {
     );
   });
 
-  it("renders TRINITY wordmark, primary nav, and backend status indicator", async () => {
+  it("renders TRACEFORGE wordmark, StaggeredMenu toggle, and backend status indicator", async () => {
     renderAt("/");
 
-    expect(screen.getByRole("link", { name: "TRINITY home" })).toHaveTextContent("TRINITY");
-    expect(screen.getByRole("link", { name: "Overview" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Scenarios" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Remediation" })).toBeInTheDocument();
-    expect(screen.getByText("API: Checking...")).toBeInTheDocument();
+    const banner = within(screen.getByRole("banner"));
+    expect(banner.getByRole("link", { name: "TRACEFORGE home" })).toHaveTextContent("TRACEFORGE");
+    expect(banner.getByRole("button", { name: "Open navigation menu" })).toHaveAttribute(
+      "aria-controls",
+      "staggered-menu-panel",
+    );
+    expect(banner.getByText("API: Checking...")).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Sidebar navigation" })).not.toBeInTheDocument();
     expect(
       await screen.findByRole("heading", { name: "Don't guess. Investigate. Prove." }),
     ).toBeInTheDocument();
   });
 
-  it("navigates to scenarios and remediation views", async () => {
+  it("navigates to scenarios and remediation views via StaggeredMenu", async () => {
     const user = userEvent.setup();
     renderAt("/");
 
-    await user.click(screen.getByRole("link", { name: "Scenarios" }));
+    await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
+    const nav = within(screen.getByRole("navigation", { name: "Primary navigation" }));
+    await user.click(nav.getByRole("link", { name: /Scenarios/i }));
     expect(
       await screen.findByRole("heading", { name: "Investigation Scenarios" }),
     ).toBeInTheDocument();
     expect(await screen.findByText("No scenarios returned")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: "Remediation" }));
+    await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Primary navigation" })).getByRole("link", {
+        name: /Remediation/i,
+      }),
+    );
     expect(
       await screen.findByRole("heading", { name: "Human-Controlled Remediation Architecture" }),
     ).toBeInTheDocument();
@@ -64,7 +74,7 @@ describe("AppShell and routes", () => {
     renderAt("/investigate/example_scenario/progress");
 
     expect(await screen.findByRole("heading", { name: "example scenario" })).toBeInTheDocument();
-    expect(screen.getByText("example_scenario")).toBeInTheDocument();
+    expect(screen.getAllByText("example_scenario").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Not started")).toBeInTheDocument();
     expect(await screen.findByText("Investigation not started")).toBeInTheDocument();
 
@@ -74,10 +84,10 @@ describe("AppShell and routes", () => {
     await user.click(screen.getByRole("link", { name: "Hypotheses" }));
     expect(await screen.findByText("No hypotheses evaluated yet")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: "Diagnosis & Timeline" }));
+    await user.click(screen.getByRole("link", { name: "Diagnosis & Impact" }));
     expect(await screen.findByText("No diagnosis generated yet")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: "Replay" }));
+    await user.click(screen.getByRole("link", { name: "Forensic Replay" }));
     expect(await screen.findByText("Run an investigation before replaying")).toBeInTheDocument();
   });
 });
