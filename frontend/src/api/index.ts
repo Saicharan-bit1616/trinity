@@ -12,6 +12,15 @@ export {
   type InvestigateApiResult,
   type RequestOptions,
 } from "./client";
+export {
+  generateApprovalPackage,
+  getRemediationStatus,
+  signApprovalPackage,
+  submitApprovalDecision,
+  verifyApprovalPackage,
+  verifyDecisionReceipt,
+} from "./remediationClient";
 export { ApiError, toApiErrorInfo, type ApiErrorInfo, type ApiErrorKind } from "./errors";
 export { extractRawReplaySlices, type RawReplaySlices } from "./rawJson";
+export type * from "./remediationTypes";
 export type * from "./types";

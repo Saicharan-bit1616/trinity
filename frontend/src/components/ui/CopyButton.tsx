@@ -74,7 +74,7 @@ export function CopyButton({
       }}
       aria-label={currentLabel}
       aria-live="polite"
-      className={`transition-ui inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border px-2 py-1 font-technical text-[11px] font-medium ${toneClass} ${className}`.trim()}
+      className={`transition-ui inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control)] border px-2 py-1 font-technical text-[11px] font-medium ${toneClass} ${className}`.trim()}
     >
       {status === "copied" ? (
         <Check className="h-3 w-3" aria-hidden="true" />

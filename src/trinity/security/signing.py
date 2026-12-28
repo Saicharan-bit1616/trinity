@@ -18,9 +18,9 @@ import base64
 import binascii
 import hashlib
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -148,6 +148,20 @@ def _decode_b64_exact(value: str, expected_len: int, label: str) -> bytes:
     return decoded
 
 
+def verify_canonical_json_signature(
+    public_key_raw: bytes,
+    data: Mapping[str, Any],
+    signature_raw: bytes,
+) -> bool:
+    """Verify a raw 64-byte Ed25519 signature over canonical UTF-8 JSON bytes."""
+    message_bytes = canonical_json(data).encode("utf-8")
+    try:
+        Ed25519PublicKey.from_public_bytes(public_key_raw).verify(signature_raw, message_bytes)
+        return True
+    except InvalidSignature:
+        return False
+
+
 class Ed25519ReportSigner:
     """Signs full investigation outcomes using an Ed25519 private key."""
 
@@ -200,6 +214,22 @@ class Ed25519ReportSigner:
     def signer_trust(self) -> Literal["server_configured", "ephemeral_local_key"]:
         return self._signer_trust
 
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}(key_id={self._key_id!r}, "
+            f"signer_trust={self._signer_trust!r})"
+        )
+
+    def now(self) -> datetime:
+        """Return the signer's normalized UTC timestamp."""
+        return ensure_utc(self._clock())
+
+    def sign_canonical_json(self, data: Mapping[str, Any]) -> str:
+        """Sign canonical UTF-8 JSON bytes and return base64-encoded 64-byte Ed25519 signature."""
+        message_bytes = canonical_json(data).encode("utf-8")
+        signature = self._private_key.sign(message_bytes)
+        return base64.b64encode(signature).decode("ascii")
+
     def sign(self, outcome: InvestigationOutcome) -> ReportAttestation:
         """Compute canonical outcome digests and sign them with Ed25519."""
         digests = compute_outcome_digests(outcome)
@@ -216,13 +246,12 @@ class Ed25519ReportSigner:
             timeline_sha256=digests["timeline_sha256"],
             blast_radius_sha256=digests["blast_radius_sha256"],
             termination_reason=outcome.termination_reason.value,
-            signed_at=ensure_utc(self._clock()),
+            signed_at=self.now(),
         )
-        message_bytes = canonical_json(payload.model_dump(mode="json")).encode("utf-8")
-        signature = self._private_key.sign(message_bytes)
+        signature_b64 = self.sign_canonical_json(payload.model_dump(mode="json"))
         return ReportAttestation(
             payload=payload,
-            signature_b64=base64.b64encode(signature).decode("ascii"),
+            signature_b64=signature_b64,
             public_key_b64=self._public_key_b64,
             signer_trust=self._signer_trust,
         )
@@ -273,12 +302,14 @@ def verify_report_attestation(
     else:
         bindings_checked.append("key_id_matches_public_key")
 
-    message_bytes = canonical_json(payload.model_dump(mode="json")).encode("utf-8")
-    try:
-        Ed25519PublicKey.from_public_bytes(verify_key_raw).verify(signature_raw, message_bytes)
+    if verify_canonical_json_signature(
+        verify_key_raw,
+        payload.model_dump(mode="json"),
+        signature_raw,
+    ):
         signature_valid = True
         bindings_checked.append("ed25519_signature_valid")
-    except InvalidSignature:
+    else:
         mismatches.append("Ed25519 signature verification failed")
 
     # Verify structural identifiers & every canonical content digest.

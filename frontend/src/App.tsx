@@ -36,6 +36,9 @@ const WorkflowTab = lazy(() =>
 const MetricsTab = lazy(() =>
   import("./pages/MetricsTab").then((m) => ({ default: m.MetricsTab })),
 );
+const RemediationTab = lazy(() =>
+  import("./pages/RemediationTab").then((m) => ({ default: m.RemediationTab })),
+);
 const RemediationPage = lazy(() =>
   import("./pages/RemediationPage").then((m) => ({ default: m.RemediationPage })),
 );
@@ -83,6 +86,7 @@ export function App({ skipInitialHealthCheck = false }: AppProps) {
                 <Route path="hypotheses" element={<HypothesesTab />} />
                 <Route path="diagnosis" element={<DiagnosisTab />} />
                 <Route path="replay" element={<ReplayTab />} />
+                <Route path="remediation" element={<RemediationTab />} />
               </Route>
               <Route path="/remediation" element={<RemediationPage />} />
               <Route path="/redirect" element={<RedirectTransitionPage />} />

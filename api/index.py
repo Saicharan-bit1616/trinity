@@ -9,6 +9,8 @@ from __future__ import annotations
 import logging
 import sys
 import uuid
+from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 # Ensure both the repository root (`api.*`) and `src/` (`trinity.*`) are
@@ -20,9 +22,9 @@ for _entry in (_REPO_ROOT, _SRC_DIR):
     if _entry.is_dir() and _entry_str not in sys.path:
         sys.path.insert(0, _entry_str)
 
-from fastapi import FastAPI, Request  # noqa: E402
+from fastapi import FastAPI, Query, Request  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
-from fastapi.responses import JSONResponse  # noqa: E402
+from fastapi.responses import JSONResponse, PlainTextResponse  # noqa: E402
 from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
 from starlette.types import ASGIApp, Message, Receive, Scope, Send  # noqa: E402
 
@@ -44,6 +46,25 @@ from api.models import (  # noqa: E402
     ScenarioManifestResponse,
     VerifyAttestationRequest,
 )
+from api.remediation_models import (  # noqa: E402
+    ApprovalDecisionResponse,
+    ApprovalPackageResponse,
+    GenerateApprovalPackageRequest,
+    GenerateFromOutcomeRequest,
+    RemediationStatusResponse,
+    SignApprovalPackageRequest,
+    SignApprovalPackageResponse,
+    SubmitApprovalDecisionRequest,
+    VerifyApprovalBundleRequest,
+    VerifyApprovalBundleResponse,
+    VerifyApprovalPackageRequest,
+    VerifyDecisionReceiptRequest,
+)
+from api.remediation_service import (  # noqa: E402
+    ApprovalConflictError,
+    RemediationApiService,
+    SigningKeyUnavailableError,
+)
 from api.service import ScenarioNotFoundError, TrinityApiService  # noqa: E402
 from trinity import __version__ as ENGINE_VERSION  # noqa: E402
 from trinity.connectors import (  # noqa: E402
@@ -51,7 +72,12 @@ from trinity.connectors import (  # noqa: E402
     ConnectorError,
     ConnectorUnavailableError,
 )
+from trinity.domain._utils import utc_now  # noqa: E402
+from trinity.engine.remediation_advisor import TargetEnvironment  # noqa: E402
 from trinity.security import AttestationVerificationResult  # noqa: E402
+from trinity.security.approval_signing import (  # noqa: E402
+    ApprovalSignatureVerificationResult,
+)
 
 MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB (well under Vercel's 4.5 MiB cap)
 
@@ -272,6 +298,8 @@ def create_app(
     prometheus_url: str | None = None,
     prometheus_connector: object | None = None,
     signer: object | None = None,
+    approval_signer: object | None = None,
+    clock: Callable[[], datetime] = utc_now,
 ) -> FastAPI:
     """Create and configure a stateless FastAPI application instance."""
     service = TrinityApiService(
@@ -279,6 +307,11 @@ def create_app(
         prometheus_url=prometheus_url,
         prometheus_connector=prometheus_connector,  # type: ignore[arg-type]
         signer=signer,  # type: ignore[arg-type]
+    )
+    remediation_service = RemediationApiService(
+        service,
+        approval_signer=approval_signer,  # type: ignore[arg-type]
+        clock=clock,
     )
 
     application = FastAPI(
@@ -344,6 +377,32 @@ def create_app(
             422,
             "bundle_error",
             service.sanitize_error_message(str(exc)),
+            request_id=req_id,
+        )
+
+    @application.exception_handler(SigningKeyUnavailableError)
+    async def handle_signing_key_unavailable(
+        request: Request,
+        exc: SigningKeyUnavailableError,
+    ) -> JSONResponse:
+        req_id = getattr(request.state, "request_id", None)
+        return _error_json(
+            503,
+            "signing_key_unavailable",
+            service.sanitize_error_message(str(exc)),
+            request_id=req_id,
+        )
+
+    @application.exception_handler(ApprovalConflictError)
+    async def handle_approval_conflict(
+        request: Request,
+        exc: ApprovalConflictError,
+    ) -> JSONResponse:
+        req_id = getattr(request.state, "request_id", None)
+        return _error_json(
+            409,
+            exc.code,
+            service.sanitize_error_message(exc.message),
             request_id=req_id,
         )
 
@@ -478,6 +537,166 @@ def create_app(
             outcome=payload.outcome,
             attestation=payload.attestation,
             trusted_public_key_b64=payload.trusted_public_key_b64,
+        )
+
+    @application.get(
+        "/api/remediation/status",
+        response_model=RemediationStatusResponse,
+        tags=["remediation"],
+    )
+    def remediation_status() -> RemediationStatusResponse:
+        return remediation_service.get_status()
+
+    @application.post(
+        "/api/remediation/packages",
+        response_model=ApprovalPackageResponse,
+        tags=["remediation"],
+    )
+    def generate_approval_package(
+        payload: GenerateApprovalPackageRequest,
+    ) -> ApprovalPackageResponse:
+        return remediation_service.generate_package_for_scenario(
+            scenario_id=payload.scenario_id,
+            target_environment=payload.target_environment,
+            ttl_minutes=payload.ttl_minutes,
+            budget=payload.budget,
+            random_seed=payload.random_seed,
+            sign=payload.sign,
+        )
+
+    @application.post(
+        "/api/remediation/packages/from-outcome",
+        response_model=ApprovalPackageResponse,
+        tags=["remediation"],
+    )
+    def generate_approval_package_from_outcome(
+        payload: GenerateFromOutcomeRequest,
+    ) -> ApprovalPackageResponse:
+        return remediation_service.generate_package_from_client_outcome(
+            outcome=payload.outcome,
+            target_environment=payload.target_environment,
+            ttl_minutes=payload.ttl_minutes,
+            sign=payload.sign,
+        )
+
+    @application.post(
+        "/api/remediation/packages/sign",
+        response_model=SignApprovalPackageResponse,
+        tags=["remediation"],
+    )
+    def sign_approval_package(
+        payload: SignApprovalPackageRequest,
+    ) -> SignApprovalPackageResponse:
+        return remediation_service.sign_package(
+            package=payload.package,
+            include_public_key=payload.include_public_key,
+        )
+
+    @application.post(
+        "/api/remediation/packages/verify",
+        response_model=ApprovalSignatureVerificationResult,
+        tags=["remediation"],
+    )
+    def verify_approval_package(
+        payload: VerifyApprovalPackageRequest,
+    ) -> ApprovalSignatureVerificationResult:
+        return remediation_service.verify_package(
+            package=payload.package,
+            signature=payload.signature,
+            trusted_public_key_b64=payload.trusted_public_key_b64,
+            trusted_public_keys_by_id=payload.trusted_public_keys_by_id,
+            require_pinned_key=payload.require_pinned_key,
+        )
+
+    @application.get(
+        "/api/remediation/packages/{scenario_id}",
+        response_model=ApprovalPackageResponse,
+        tags=["remediation"],
+    )
+    def get_approval_package(
+        scenario_id: str,
+        target_environment: TargetEnvironment = "unspecified",
+        ttl_minutes: int = Query(default=60, ge=1, le=1440),
+        random_seed: int = Query(default=0, ge=0, le=2_147_483_647),
+    ) -> ApprovalPackageResponse:
+        return remediation_service.generate_package_for_scenario(
+            scenario_id=scenario_id,
+            target_environment=target_environment,
+            ttl_minutes=ttl_minutes,
+            random_seed=random_seed,
+            sign=False,
+        )
+
+    @application.get(
+        "/api/remediation/packages/{scenario_id}/markdown",
+        response_class=PlainTextResponse,
+        tags=["remediation"],
+    )
+    def get_approval_package_markdown(
+        scenario_id: str,
+        target_environment: TargetEnvironment = "unspecified",
+        ttl_minutes: int = Query(default=60, ge=1, le=1440),
+        random_seed: int = Query(default=0, ge=0, le=2_147_483_647),
+    ) -> PlainTextResponse:
+        res = remediation_service.generate_package_for_scenario(
+            scenario_id=scenario_id,
+            target_environment=target_environment,
+            ttl_minutes=ttl_minutes,
+            random_seed=random_seed,
+            sign=False,
+        )
+        return PlainTextResponse(
+            content=res.markdown,
+            media_type="text/markdown; charset=utf-8",
+        )
+
+    @application.post(
+        "/api/remediation/decisions",
+        response_model=ApprovalDecisionResponse,
+        tags=["remediation"],
+    )
+    def submit_approval_decision(
+        payload: SubmitApprovalDecisionRequest,
+    ) -> ApprovalDecisionResponse:
+        return remediation_service.submit_decision(
+            package=payload.package,
+            decision_request=payload.decision_request,
+            require_signature=payload.require_signature,
+            include_public_key=payload.include_public_key,
+        )
+
+    @application.post(
+        "/api/remediation/decisions/verify",
+        response_model=ApprovalSignatureVerificationResult,
+        tags=["remediation"],
+    )
+    def verify_approval_decision(
+        payload: VerifyDecisionReceiptRequest,
+    ) -> ApprovalSignatureVerificationResult:
+        return remediation_service.verify_decision(
+            package=payload.package,
+            decision=payload.decision,
+            signature=payload.signature,
+            trusted_public_key_b64=payload.trusted_public_key_b64,
+            trusted_public_keys_by_id=payload.trusted_public_keys_by_id,
+            require_pinned_key=payload.require_pinned_key,
+        )
+
+    @application.post(
+        "/api/remediation/bundles/verify",
+        response_model=VerifyApprovalBundleResponse,
+        tags=["remediation"],
+    )
+    def verify_approval_bundle(
+        payload: VerifyApprovalBundleRequest,
+    ) -> VerifyApprovalBundleResponse:
+        return remediation_service.verify_bundle(
+            bundle=payload.bundle,
+            package_signature=payload.package_signature,
+            decision_signatures=payload.decision_signatures,
+            trusted_public_key_b64=payload.trusted_public_key_b64,
+            trusted_public_keys_by_id=payload.trusted_public_keys_by_id,
+            require_pinned_key=payload.require_pinned_key,
         )
 
     return application

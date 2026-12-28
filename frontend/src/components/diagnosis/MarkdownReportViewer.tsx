@@ -9,6 +9,7 @@ import { Button, Card, CopyButton, EmptyState } from "../ui";
 export interface MarkdownReportViewerProps {
   readonly markdown: string;
   readonly filename?: string;
+  readonly title?: string;
 }
 
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
@@ -119,6 +120,7 @@ const MARKDOWN_COMPONENTS: Components = {
 export function MarkdownReportViewer({
   markdown,
   filename = "trinity-investigation-report.md",
+  title = "Full Investigation Report (Markdown)",
 }: MarkdownReportViewerProps) {
   const [expanded, setExpanded] = useState(true);
   const trimmed = markdown.trim();
@@ -130,7 +132,7 @@ export function MarkdownReportViewer({
           id="markdown-report-heading"
           className="mb-3 text-base font-semibold tracking-tight text-text-primary"
         >
-          Full Investigation Report (Markdown)
+          {title}
         </h2>
         <EmptyState
           icon={<FileText className="h-5 w-5" aria-hidden="true" />}
@@ -149,7 +151,7 @@ export function MarkdownReportViewer({
             id="markdown-report-heading"
             className="text-base font-semibold tracking-tight text-text-primary"
           >
-            Full Investigation Report (Markdown)
+            {title}
           </h2>
           <button
             type="button"

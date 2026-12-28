@@ -47,6 +47,7 @@ const WORKSPACE_SECTIONS = [
   { segment: "hypotheses", label: "Hypotheses", sub: "Competing causes", icon: Scale },
   { segment: "diagnosis", label: "Diagnosis & Impact", sub: "Timeline & blast radius", icon: GitBranch },
   { segment: "replay", label: "Forensic Replay", sub: "Integrity verification", icon: History },
+  { segment: "remediation", label: "Remediation", sub: "Approval & receipts", icon: Wrench },
 ] as const;
 
 const PLAIN_ENGLISH_GLOSSARY = [
@@ -464,21 +465,6 @@ export function WorkspaceLayout() {
                 </span>
               </NavLink>
             ))}
-
-            <div className="my-2 hidden border-t border-border-subtle lg:block" />
-
-            <Link
-              to="/remediation"
-              className="transition-ui hidden items-start gap-2.5 border-l-2 border-dashed border-warning/40 px-3 py-2 text-left text-text-secondary hover:border-warning hover:bg-warning/5 hover:text-text-primary lg:flex"
-            >
-              <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
-              <span className="flex flex-col leading-tight">
-                <span className="text-[13px] font-medium">Remediation</span>
-                <span className="mt-0.5 flex items-center gap-1 text-[11px] text-warning">
-                  Level 2 · Planned
-                </span>
-              </span>
-            </Link>
           </nav>
 
           {!hasCompleted && !isScenarioNotFound ? (
