@@ -17,8 +17,8 @@
   <img src="https://img.shields.io/badge/mode-read--only-211f1b?style=for-the-badge&labelColor=5c5850&color=3f6b4b" alt="Read-Only Mode" />
 </p>
 <p>
-  <img src="https://img.shields.io/badge/backend-134%20tests%20passed-211f1b?style=flat-square&labelColor=5c5850&color=3f6b4b" alt="134 Backend Tests Passed" />
-  <img src="https://img.shields.io/badge/frontend-103%20tests%20passed-211f1b?style=flat-square&labelColor=5c5850&color=3f6b4b" alt="103 Frontend Tests Passed" />
+  <img src="https://img.shields.io/badge/backend-177%20tests%20passed-211f1b?style=flat-square&labelColor=5c5850&color=3f6b4b" alt="177 Backend Tests Passed" />
+  <img src="https://img.shields.io/badge/frontend-106%20tests%20passed-211f1b?style=flat-square&labelColor=5c5850&color=3f6b4b" alt="106 Frontend Tests Passed" />
   <img src="https://img.shields.io/badge/engine-deterministic%20(no%20LLM)-211f1b?style=flat-square&labelColor=5c5850&color=963f22" alt="Deterministic Engine" />
   <img src="https://img.shields.io/badge/attestation-Ed25519-211f1b?style=flat-square&labelColor=5c5850&color=b44e2b" alt="Ed25519 Attestation" />
 </p>
@@ -27,6 +27,7 @@
   <a href="#live-demo">Live Demo</a> &middot;
   <a href="#quick-start">Quick Start</a> &middot;
   <a href="#architecture-and-investigation-workflow">Architecture</a> &middot;
+  <a href="#level-2-remediation-and-human-approval-workflow">Level 2 Approval</a> &middot;
   <a href="#local-prometheus-live-demo">Prometheus Demo</a> &middot;
   <a href="#api-reference">API Reference</a> &middot;
   <a href="#verification-and-ed25519-attestation">Attestation</a> &middot;
@@ -45,7 +46,7 @@
 
 Open the live demo to explore TRACEFORGE's incident investigation workflow.
 
-> **Deployment scope:** The link above is a **hosted single-origin Vercel deployment** running the React/Vite frontend and FastAPI + `trinity` investigation backend with all **seven reproducible offline incident bundles**. It does **not** connect to a local Prometheus instance (`GET /api/live/status` honestly reports `offline` with `fallback: "offline_bundles"`). To run live Prometheus scraping with controlled fault injection, follow [Local Prometheus Live Demo](#local-prometheus-live-demo).
+> **Deployment scope:** The link above is a **hosted single-origin Vercel deployment** running the React/Vite frontend and FastAPI + `trinity` investigation backend with all **seven reproducible offline incident bundles**. It does **not** connect to a local Prometheus instance (`GET /api/live/status` honestly reports `offline` with `fallback: "offline_bundles"`). To run live Prometheus scraping with controlled fault injection, follow [Local Prometheus Live Demo](#local-prometheus-live-demo). Level 2 remediation approval (`0918438`) is implemented on branch `vercel-preview` and has not yet been redeployed to the hosted preview URL.
 
 ---
 
@@ -69,6 +70,7 @@ Incident triage routinely breaks down in three ways:
 - **Separates observed facts from inferred links** on the causal timeline and blast-radius assessment.
 - **Supports both portable incident bundles and generalized live evidence** (including a local read-only Prometheus connector) without coupling to predefined scenario IDs.
 - **Signs complete outcomes with Ed25519** so tampering with diagnosis text, confidence, evidence metadata, or traces is cryptographically detectable.
+- **Adds a non-executing Level 2 approval workflow** turning Level 1 findings into deterministic manual remediation proposals, risk & impact assessments, read-only validation plans, manual rollback steps, and optionally signed human decision receipts (`execution_enabled: false`).
 
 ### Key Differentiators
 
@@ -77,9 +79,10 @@ Incident triage routinely breaks down in three ways:
 | **Zero-LLM deterministic engine** | Pure Python feature extraction, heuristic scoring, counterfactual checks, and bounded adaptive planning—reproducible with no external AI credentials required. |
 | **Strictly read-only by construction** | `ReadOnlyConnector` rejects `read_only=False` subclasses at definition and call time; zero `subprocess`, `eval`, `exec`, or source-mutation tools exist in `src/trinity/` or `api/`. |
 | **Evidence-first integrity** | Every non-null `root_cause_statement` is enforced to cite existing ledger `supporting_evidence_ids`. |
-| **Honest uncertainty** | Bounded heuristic confidence (`[0.05, 0.92]`) is disclosed as a relative ranking—never a calibrated probability. |
+| **Honest uncertainty** | Bounded heuristic confidence (`[0.05, 0.92]`) and risk scores (`[0.05, 0.95]`) are disclosed as relative rankings—never calibrated probabilities. |
 | **Untrusted data & redaction** | All ingested records are forced to `TrustLevel.UNTRUSTED` and passed through `SecretRedactor` before ledger or trace persistence. |
-| **Cryptographic attestation** | `Ed25519ReportSigner` binds the full report, evidence entries, confidence, hypotheses, analysis, and trace digest—honestly separated from unsigned trace replay (`report_fully_authenticated: false`). |
+| **Cryptographic attestation** | `Ed25519ReportSigner` binds Level 1 outcomes; `Ed25519ApprovalSigner` binds domain-separated Level 2 packages and decision receipts—both honestly separated from unsigned trace replay (`report_fully_authenticated: false`). |
+| **Non-executing human approval gate** | Level 2 emits `ApprovalPackage` and `ApprovalDecisionRecord` contracts enforcing `execution_enabled: false`, self-asserted reviewer transparency, and stateless limitation disclosures. |
 
 ---
 
@@ -154,10 +157,16 @@ flowchart TB
         Signer["Ed25519ReportSigner\n(Full-outcome attestation)"]
     end
 
+    subgraph Level2["Level 2 Non-Executing Approval Layer"]
+        Advisor["RemediationAdvisor\n(Heuristic templates & risk)"]
+        Builder["ApprovalPackageBuilder\n(Canonical SHA-256, execution_enabled=false)"]
+        ApprSigner["Ed25519ApprovalSigner\n(Optional TRINITY_APPROVAL_SIGNING_PRIVATE_KEY_B64)"]
+    end
+
     subgraph Delivery["Delivery Surfaces"]
         CLI["trinity investigate CLI"]
         API["FastAPI Backend (api/index.py)\n& Single-Origin Wrapper (api/vercel_app.py)"]
-        UI["React 19 + Vite Workspace\n(14-node workflow, metrics, evidence, replay)"]
+        UI["React 19 + Vite Workspace\n(Workflow, metrics, evidence, replay, remediation)"]
     end
 
     Bundles --> FS
@@ -168,8 +177,10 @@ flowchart TB
     Redact --> Ledger --> Loop --> Verify --> Trace
     Verify --> Signer
     Trace --> Signer
+    Verify --> Advisor --> Builder --> ApprSigner
     Trace --> CLI
     Signer --> API
+    ApprSigner --> API
     Trace --> API
     API --> UI
 ```
@@ -206,6 +217,48 @@ flowchart TD
 - **Competing hypotheses:** `HypothesisEngine` tracks six generic failure domains plus `unknown` with strictly disjoint `supporting_evidence_ids`, `refuting_evidence_ids`, and `inconclusive_evidence_ids`. Byte-identical duplicate content is deduplicated so repetition cannot inflate corroboration.
 - **Heuristic confidence (not calibrated probability):** Scores are deterministic rankings bounded in `[0.05, 0.92]`. Thresholds map to `confirmed_likely` (`>= 0.72`, margin `>= 0.18`, zero failed counterfactual checks), `probable` (`>= 0.50`, margin `>= 0.10`), `inconclusive`, or `insufficient_evidence`.
 - **Evidence-backed diagnosis invariant:** `IncidentReport` validates referential integrity across all cited IDs, and `InvestigationEngine` verifies at runtime that every non-null `root_cause_statement` cites at least one existing ledger evidence ID.
+
+---
+
+## Level 2 Remediation and Human Approval Workflow
+
+Implemented in commit `0918438` on branch `vercel-preview`, Level 2 extends the completed Level 1 `InvestigationOutcome` into a **strictly non-executing** human review workflow available both through `/api/remediation/*` and in the React workspace at `/investigate/:scenarioId/remediation`.
+
+```mermaid
+flowchart LR
+    Out["Level 1 InvestigationOutcome\n(diagnosis, trace, blast_radius)"] --> Adv["RemediationAdvisor\n(deterministic templates + risk)"]
+    Adv --> Bld["ApprovalPackageBuilder\n(canonical SHA-256, TTL, trust)"]
+    Bld --> Sig["Ed25519ApprovalSigner\n(optional; fail-closed if unset)"]
+    Sig --> Gate["Human Approval Gate\n(/investigate/:scenarioId/remediation)"]
+    Gate --> D1["approved_for_manual_change\n(blocked if ineligible or expired)"]
+    Gate --> D2["rejected"]
+    Gate --> D3["needs_more_evidence"]
+    D1 --> Rec["Chained Decision Receipt\n+ JSON / Markdown Export\n(execution_enabled = false)"]
+    D2 --> Rec
+    D3 --> Rec
+```
+
+### What Level 2 Implements
+
+- **Evidence-backed remediation proposals:** `RemediationAdvisor` maps the six failure domains (`auth_permission`, `api_dependency`, `infra_config`, `schema_contract`, `sql_transformation`, `data_pipeline`) to conservative deterministic templates without calling an LLM or copying raw untrusted log text. For `insufficient_evidence`, `inconclusive`, `no_incident_detected`, `unknown` domain, empty supporting evidence, or failed counterfactual checks, it emits read-only follow-up checks only and marks the package ineligible for mutating approval.
+- **Risk assessment & impact analysis:** Computes a bounded heuristic risk score (`[0.05, 0.95]`) from diagnosis status, target environment (`staging`, `unspecified`, `production`), contradicting evidence, counterfactual warnings/failures, hypothesis margin, and downstream blast radius. Impact analysis reuses `outcome.blast_radius` directly without inventing outage metrics or percentages.
+- **Proposed manual changes vs. read-only checks:** Every `RemediationAction` explicitly declares `read_only_action` (`false` for manual external changes, `true` for read-only verification/data-gathering checks) and cites existing `source_evidence_ids`.
+- **Validation & rollback planning:** `ValidationPlan` contains strictly `read_only: true` post-change checks, observation windows, and success criteria. `RollbackPlan` lists preconditions, abort triggers, and manual reversal steps and explicitly states that **TRACEFORGE cannot execute rollback**.
+- **Human approval gate:** Supports `approved_for_manual_change`, `rejected`, and `needs_more_evidence`. The workspace enforces two-step confirmation showing the exact `package_id` and `package_sha256`, requires reviewer name, role, rationale, and an explicit read-only acknowledgment, disables `approved_for_manual_change` on ineligible packages, disables submission on expired packages (`409 package_expired`), supports optional decision chaining, and exports real backend JSON packages, Markdown approval documents, decision receipts, and verification results.
+- **Domain-separated Ed25519 signing & verification:** `Ed25519ApprovalSigner` reuses `Ed25519ReportSigner` primitives with separate `signature_kind` values (`approval_package` and `approval_decision_receipt`). Verifiers recompute `package_sha256` / `decision_sha256` before cryptographic checks and return one of five explicit states: `valid_caller_pinned`, `valid_embedded_untrusted_key`, `invalid_signature`, `missing_signature`, or `unknown_signing_key`.
+
+### Safety Boundaries & Signing Configuration
+
+- **No automatic remediation or execution:** `ApprovalPackage` and `ApprovalDecisionRecord` strictly enforce `execution_enabled: false` (via identity-checked `ExactFalse` validators). Approval records human sign-off for an external manual change workflow only; TRACEFORGE never executes proposed changes, shell commands, or rollbacks.
+- **Untrusted client-supplied outcomes:** Packages built from allowlisted server-side scenarios run `ForensicReplayer` (`replay_verified_unsigned`). Client-supplied outcomes submitted to `POST /api/remediation/packages/from-outcome` are **always** marked `source_investigation_trust: "unverified_client_supplied"` and are never elevated to authenticated server investigations.
+- **Self-asserted reviewer identity:** Because no SSO/OIDC/RBAC backend exists, every decision receipt records `approver_identity_trust: "self_asserted_demo_actor"` and `reviewer_identity_authenticated: false`. Even `valid_caller_pinned` proves possession of the pinned signing key—not human identity.
+- **Stateless approval state:** No database or persistent store is used. Chained receipts verify sequence integrity inside a supplied bundle, but global single-decision enforcement is **not** provided (`single_decision_enforced: false`).
+- **Heuristic scores:** Both Level 1 confidence scores (`[0.05, 0.92]`) and Level 2 risk scores (`[0.05, 0.95]`) are deterministic heuristic indicators, **not** calibrated probabilities.
+- **Unsigned mode & optional `TRINITY_APPROVAL_SIGNING_PRIVATE_KEY_B64`:** Level 2 uses its own optional base64-encoded 32-byte raw Ed25519 seed env var (`TRINITY_APPROVAL_SIGNING_PRIVATE_KEY_B64`), distinct from Level 1's `TRINITY_SIGNING_PRIVATE_KEY_B64`. When unset, TRACEFORGE **never** silently generates a production signing identity:
+  - `GET /api/remediation/status` reports `signing_configured: false`.
+  - Unsigned package generation (`sign: false`) and decision submission (`require_signature: false`) succeed with explicit `signature_status: "missing_signature"`.
+  - `POST /api/remediation/packages/sign` (and `sign: true` or `require_signature: true`) fail closed with HTTP `503 signing_key_unavailable`.
+  - For local development/tests, use `Ed25519ApprovalSigner.create_ephemeral_dev_signer()`; for staging/production, inject the dedicated seed solely through your secret store and distribute only the public key out-of-band for caller pinning.
 
 ---
 
@@ -267,12 +320,15 @@ TRACEFORGE explicitly distinguishes **unsigned replay consistency** from **crypt
 | --- | --- | --- |
 | **Unsigned Replay (`POST /api/replay`)** | `config_sha256`, `read_only=True` flags, `termination_reason`, `report.trace_id == trace.trace_id`, `report.reproducibility_digest == trace.compute_digest()`, trace evidence presence in report, and `ev.content_sha256`. | **`report_fully_authenticated` is always `false`.** Does **not** authenticate `diagnosis` narrative, `confidence`, `hypotheses`, or `evidence` summaries/metadata/provenance. Anyone modifying both files can recompute SHA-256. |
 | **Ed25519 Attestation (`POST /api/verify-attestation`)** | Canonical SHA-256 bindings and Ed25519 signature over `signal`, full `diagnosis` (status, summary, `root_cause_statement`, `confidence`, evidence IDs), `hypotheses`, full `evidence` entries (summary, content, metadata, provenance, redaction flags), `counterfactuals`, `timeline`, `blast_radius`, `termination_reason`, and `trace_digest`. | Signature validity proves integrity under `key_id`. **An embedded public key alone does NOT establish signer identity** (`key_trust: "embedded_untrusted_key"`). Pin `trusted_public_key_b64` out-of-band to verify signer identity (`key_trust: "caller_pinned"`). Set `TRINITY_SIGNING_PRIVATE_KEY_B64` for persistent server signing keys; otherwise an ephemeral per-process keypair is generated (`ephemeral_local_key`). |
+| **Level 2 Ed25519 Approval Signing (`POST /api/remediation/*/verify`)** | Domain-separated Ed25519 signatures over `ApprovalPackage` (`signature_kind: "approval_package"`) and `ApprovalDecisionRecord` (`signature_kind: "approval_decision_receipt"`), verifying `package_sha256` / `decision_sha256` first and reporting `valid_caller_pinned`, `valid_embedded_untrusted_key`, `invalid_signature`, `missing_signature`, or `unknown_signing_key`. | Uses separate optional `TRINITY_APPROVAL_SIGNING_PRIVATE_KEY_B64` and **never** silently generates a production signing identity (fails closed with `503` on `/sign`). Even `valid_caller_pinned` proves key possession only—**not** human reviewer identity (`reviewer_identity_authenticated: false`, `single_decision_enforced: false`). |
 
 ---
 
 ## API Reference
 
 All endpoints share the standard error envelope `{"error": {"code": "...", "message": "..."}}`.
+
+### Level 1 Investigation, Live & Attestation Endpoints
 
 | Method & Path | Purpose | Key Notes |
 | --- | --- | --- |
@@ -285,6 +341,21 @@ All endpoints share the standard error envelope `{"error": {"code": "...", "mess
 | `POST /api/investigate/live` | Live read-only Prometheus investigation | Validates `service` label; rejects arbitrary URLs/raw PromQL; returns Ed25519 attestation; `503` if unreachable |
 | `POST /api/investigate/evidence` | Generalized investigation on custom evidence | Accepts `IncidentSignal` + up to `50` `ConnectorRecord` items (no scenario ID required); returns Ed25519 attestation |
 | `POST /api/verify-attestation` | Verify Ed25519 attestation envelope | Checks signature + every canonical digest; reports `key_trust` honestly |
+
+### Level 2 Remediation & Human Approval Endpoints
+
+| Method & Path | Purpose | Key Notes |
+| --- | --- | --- |
+| `GET /api/remediation/status` | Safe Level 2 readiness & public-key info | Exposes `execution_enabled: false`, `read_only: true`, `stateless_mode: true`, `single_decision_enforced: false`, `signing_configured` (zero secrets) |
+| `POST /api/remediation/packages` | Generate `ApprovalPackage` from allowlisted scenario | Replays trace server-side (`replay_verified_unsigned`); `sign: false` default (`503` if `sign: true` and key unset) |
+| `POST /api/remediation/packages/from-outcome` | Build package from client-supplied outcome | **Always** forces `source_investigation_trust: "unverified_client_supplied"` |
+| `GET /api/remediation/packages/{scenario_id}` | Retrieve unsigned package for allowlisted scenario | Accepts `target_environment`, `ttl_minutes`, `random_seed` query params; `404` on unknown IDs |
+| `GET /api/remediation/packages/{scenario_id}/markdown` | Retrieve Markdown approval document | Returns `text/markdown; charset=utf-8` with read-only banner |
+| `POST /api/remediation/packages/sign` | Sign a valid `ApprovalPackage` | Verifies digest first; fails closed with `503 signing_key_unavailable` if key unset |
+| `POST /api/remediation/packages/verify` | Verify package + optional Ed25519 signature | Supports `trusted_public_key_b64`, `trusted_public_keys_by_id`, and `require_pinned_key` |
+| `POST /api/remediation/decisions` | Record explicit human decision receipt | Supports `approved_for_manual_change`, `rejected`, `needs_more_evidence`; `409` on expired/mismatched/ineligible packages; unsigned if key unset (`503` if `require_signature: true`) |
+| `POST /api/remediation/decisions/verify` | Verify decision receipt + binding to package | Checks digests, `package_sha256` binding, and Ed25519 signature |
+| `POST /api/remediation/bundles/verify` | Verify `ApprovalPackageBundle` chain & audit log | Checks package signature, chained decision signatures, and audit event hashes |
 
 ---
 
@@ -329,26 +400,28 @@ trinity/
 ├── .python-version                      # 3.12
 ├── vercel.json                          # Single-origin FastAPI preset + Vite buildCommand + excludeFiles
 ├── api/
-│   ├── index.py                         # FastAPI routes, security/body-limit middleware, error handlers
-│   ├── models.py                        # Pydantic v2 API contracts (offline, live, attestation)
-│   ├── service.py                       # Stateless adapter over engine, connectors & signer
+│   ├── index.py                         # FastAPI routes (Level 1 + Level 2), middleware, error handlers
+│   ├── models.py                        # Pydantic v2 Level 1 API contracts (offline, live, attestation)
+│   ├── remediation_models.py            # Pydantic v2 Level 2 remediation & approval API contracts
+│   ├── service.py                       # Stateless adapter over Level 1 engine, connectors & signer
+│   ├── remediation_service.py           # Stateless adapter over Level 2 advisor, builder, signing & decisions
 │   ├── vercel_app.py                    # Single-origin ASGI entrypoint (app.frontend + /api guard)
 │   └── requirements.txt                 # Aligned deployment requirements mirror
 ├── src/trinity/
 │   ├── cli.py                           # `trinity investigate` CLI
 │   ├── connectors/                      # ReadOnlyConnector & IncidentBundleConnector ABCs
-│   ├── domain/                          # Models, EvidenceLedger, TraceRecorder, analysis contracts
-│   ├── engine/                          # signals, detector, hypotheses, planner, timeline, verification, replay, reporting, runner
+│   ├── domain/                          # Level 1 models, EvidenceLedger, TraceRecorder, analysis, remediation contracts
+│   ├── engine/                          # Level 1 pipeline + remediation_advisor, approval_package_builder, approval_renderer
 │   ├── infrastructure/                  # filesystem_bundle, live_snapshot_connector, prometheus_connector
-│   └── security/                        # redaction, signing (Ed25519ReportSigner)
+│   └── security/                        # redaction, signing (Ed25519ReportSigner), approval_signing (Ed25519ApprovalSigner)
 ├── demo/
 │   ├── generate_bundles.py              # Synthetic offline bundle generator
 │   ├── incident_bundles/                # 7 portable synthetic incident bundles
 │   └── live/                            # Docker Compose demo_service + Prometheus + fault/startup scripts
 ├── docs/
 │   └── LEVEL1_DEMO_RUNBOOK.md           # Guided offline demo runbook
-├── frontend/                            # React 19 + TypeScript + Vite workspace UI
-└── tests/                               # Engine, security, bundle, API, live, Prometheus & Ed25519 tests
+├── frontend/                            # React 19 + TypeScript + Vite workspace UI (incl. RemediationTab)
+└── tests/                               # Engine, security, bundle, API, live, Prometheus, Ed25519 & Level 2 tests
 ```
 
 ---
@@ -369,32 +442,40 @@ npm --prefix frontend run test
 npm --prefix frontend run build
 ```
 
-Verified on branch `vercel-preview` (`560e091`):
-- `uv lock --check`: `Resolved 33 packages in 2ms`
-- `.venv/bin/pytest -q`: **`134 passed, 1 warning in 1.57s`** (`StarletteDeprecationWarning`)
-- `.venv/bin/ruff check src api tests`: **`All checks passed!`**
-- `.venv/bin/mypy src api`: **`Success: no issues found in 33 source files`**
-- `npm --prefix frontend run test`: **`17 passed (17)` files, `103 passed (103)` tests (`5.20s`)**
-- Local Docker E2E (`demo/live/`): Verified `baseline` (`no_incident_detected`), `auth_spike` (`confirmed_incident` → `hyp-auth_permission`), Ed25519 valid + tamper detection (`diagnosis_sha256 mismatch`), `unknown_anomaly` (`insufficient_evidence` → `hyp-unknown`), and `clear_faults` recovery against real Prometheus `v3.2.1`.
+Verified on branch `vercel-preview` (`0918438`):
+- `uv lock --check`: `Resolved 33 packages in 6ms`
+- `.venv/bin/pytest -q`: **`177 passed, 1 warning in 4.57s`** (`StarletteDeprecationWarning`)
+- `.venv/bin/ruff check` *(13 Level 2 & signing files)*: **`All checks passed!`**
+- `.venv/bin/mypy` *(13 Level 2 & signing files)*: **`Success: no issues found in 13 source files`**
+- `npm --prefix frontend run typecheck` & `lint`: **passed** (exit code `0`)
+- `npm --prefix frontend run test`: **`18 passed (18)` files, `106 passed (106)` tests**
+- `npm --prefix frontend run build`: **`✓ built in 3.64s`**
+- Live API E2E audit (`uvicorn :8000` signed + `:8001` unsigned + Vite proxy `:5173`): **`13/13` checks passed** (all 7 Level 1 scenarios, evidence grounding, signature verification matrix, all 3 human decisions, ineligible/expired gates, `503` unsigned fail-closed, untrusted client outcomes, read-only snapshot across all 38 bundle files).
+- Headless Chromium CDP verification (`375px`, `768px`, `1366px`, `1920px`): zero horizontal overflow, zero console/page/network errors, 3 chained decisions, pinned & embedded verification, and 4 real downloads verified secret-free.
+- Earlier Docker E2E on `560e091` (`demo/live/`): Verified `baseline` (`no_incident_detected`), `auth_spike` (`confirmed_incident` → `hyp-auth_permission`), Ed25519 valid + tamper detection (`diagnosis_sha256 mismatch`), `unknown_anomaly` (`insufficient_evidence` → `hyp-unknown`), and `clear_faults` recovery against real Prometheus `v3.2.1`.
 
 ---
 
 ## Limitations and Future Scope
 
 ### Current Limitations
-- **No LLM reasoning:** The current engine is fully deterministic and rule/feature-based; novel wording without matching signatures falls back to `unknown` / `insufficient_evidence`.
-- **No automatic remediation:** TRACEFORGE is strictly read-only. The Remediation page is an honest Level 2 design preview with zero executable change actions.
-- **Hosted deployment scope:** The Vercel demo serves the 7 portable offline bundles and does not connect to a local Prometheus server.
-- **Heuristic confidence:** Scores (`[0.05, 0.92]`) are deterministic evidentiary rankings, not statistically calibrated probabilities.
-- **Signer key trust:** Ed25519 verification proves integrity under the signing key; embedded public keys alone do not authenticate signer identity without out-of-band key pinning. Ephemeral per-process keys rotate on restart unless `TRINITY_SIGNING_PRIVATE_KEY_B64` is configured.
+- **No LLM reasoning:** Both the Level 1 investigation engine and Level 2 `RemediationAdvisor` are fully deterministic and rule/template-based; novel wording without matching signatures falls back to `unknown` / `insufficient_evidence`.
+- **No automatic remediation or execution:** TRACEFORGE is strictly read-only. Level 2 generates proposals and records explicit human sign-off (`execution_enabled: false`)—it never executes remediation, shell commands, or rollbacks. (The standalone `/remediation` route remains an architecture preview; the active Level 2 workflow lives inside `/investigate/:scenarioId/remediation`.)
+- **Self-asserted reviewer identity:** No SSO/OIDC/RBAC backend exists; all decision receipts record `approver_identity_trust: "self_asserted_demo_actor"` and `reviewer_identity_authenticated: false`.
+- **Stateless approval storage:** No database backs the approval gate. Chained decision receipts verify linkage within a supplied bundle, but global single-decision enforcement across sessions is not provided (`single_decision_enforced: false`).
+- **Untrusted client-supplied outcomes:** Packages built via `POST /api/remediation/packages/from-outcome` are always marked `unverified_client_supplied`.
+- **Hosted deployment scope:** The current Vercel preview URL serves the 7 portable offline bundles and does not connect to a local Prometheus server; Level 2 (`0918438`) is committed on `vercel-preview` and not yet redeployed there.
+- **Heuristic scores:** Confidence scores (`[0.05, 0.92]`) and risk scores (`[0.05, 0.95]`) are deterministic evidentiary/risk rankings, not statistically calibrated probabilities.
+- **Signer key trust:** Ed25519 verification proves integrity under the signing key; embedded public keys alone do not authenticate signer identity without out-of-band key pinning. Level 1 generates ephemeral per-process keys unless `TRINITY_SIGNING_PRIVATE_KEY_B64` is set; Level 2 refuses to silently generate production signing identities and operates in explicit unsigned mode (`missing_signature`, HTTP `503` on `/sign`) unless `TRINITY_APPROVAL_SIGNING_PRIVATE_KEY_B64` is configured.
 - **Rolling Prometheus window:** Injecting `unknown_anomaly` shortly after `auth_spike` within a short `lookback_minutes` window still includes prior `401` counter increases in Prometheus queries (diagnosis still honestly returns `insufficient_evidence` when evidence conflicts).
 - **Redaction boundary:** Pattern- and key-based redaction is defense-in-depth and cannot guarantee detection of arbitrary custom secret formats or encoded credentials.
 
 ### Planned Future Scope
-- Level 2 remediation proposal generation and mandatory human-approval workflows.
+- Persistent append-only approval store providing global single-decision enforcement and cross-session audit history.
+- Authenticated reviewer identity (SSO/OIDC/RBAC) and hardware-backed KMS/HSM key management.
+- In-UI bundle-chain verification (`POST /api/remediation/bundles/verify`) and live/custom remediation workflows backed by pinned Level 1 attestations.
 - Optional LLM-assisted hypothesis synthesis under strict untrusted-input isolation and citation verification.
-- Live read-only connectors beyond Prometheus (logs, traces, Git, and cloud APIs) with durable external key management / PKI.
-- Standalone `trinity replay` CLI subcommand and persistent signed audit storage.
+- Live read-only connectors beyond Prometheus (logs, traces, Git, and cloud APIs) and a standalone `trinity replay` CLI subcommand.
 
 ---
 
