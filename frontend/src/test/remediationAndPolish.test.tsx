@@ -151,7 +151,7 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders honest Level 2 preview without fake recommendations, executable controls, or nested interactive elements", async () => {
+  it("renders honest non-executing Level 2 overview without executable controls or nested interactive elements", async () => {
     const { container } = render(
       <MemoryRouter initialEntries={["/remediation"]}>
         <App skipInitialHealthCheck />
@@ -159,16 +159,17 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: /Human-Controlled Remediation Architecture/i }),
+      await screen.findByRole("heading", { name: /Remediation & Human Approval Workflow/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Not implemented in Level 1/i)).toBeInTheDocument();
+    expect(screen.getByText(/Level 2 · Implemented/i)).toBeInTheDocument();
+    expect(screen.getByText(/Strictly non-executing/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Run a Level 1 investigation to attach real diagnosis context/i),
+      screen.getByText(/Run a Level 1 investigation to open its Remediation workspace/i),
     ).toBeInTheDocument();
 
     // No nested <button> inside <a>
     expect(container.querySelectorAll("a button")).toHaveLength(0);
-    expect(screen.getByRole("link", { name: "Explore Level 1 Scenarios" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Choose Scenario to Investigate" })).toHaveAttribute(
       "href",
       "/scenarios",
     );
@@ -191,7 +192,7 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
     }
 
     // All 8 approval package fields present
-    expect(screen.getByText("Schema preview · not populated")).toBeInTheDocument();
+    expect(screen.getByText("Enforced by Level 2 schema")).toBeInTheDocument();
     for (const field of [
       "Proposed remediation",
       "Expected impact",
@@ -200,12 +201,12 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
       "Validation steps",
       "Rollback strategy",
       "Evidence supporting the recommendation",
-      "Human approval requirements",
+      "Human approval & cryptographic verification",
     ]) {
       expect(screen.getByRole("heading", { name: field })).toBeInTheDocument();
     }
 
-    // Must never render functional approve/execute/reject buttons
+    // Must never render functional approve/execute/reject buttons on overview page
     expect(screen.queryByRole("button", { name: /^approve/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^execute/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^reject/i })).not.toBeInTheDocument();
@@ -309,8 +310,11 @@ describe("Task 3.6 Remediation Preview and Accessibility", () => {
     ).toBeInTheDocument();
     expect(within(contextSection).getByText("heuristic: 0.78 (medium)")).toBeInTheDocument();
     expect(
-      within(contextSection).getByText(/no Level 2 remediation proposal has been computed/i),
+      within(contextSection).getByText(/Open the Remediation tab on this investigation/i),
     ).toBeInTheDocument();
+    expect(
+      within(contextSection).getByRole("link", { name: /Generate Approval Package/i }),
+    ).toHaveAttribute("href", "/investigate/auth_permission_failure/remediation");
     expect(container.querySelectorAll("a button")).toHaveLength(0);
   });
 

@@ -61,21 +61,23 @@ const LEVEL2_STAGES: readonly StageSpec[] = [
     step: "05",
     title: "Remediation Recommendation",
     level: 2,
-    description: "Will propose targeted fixes, risk assessment, validation checks, and rollback steps.",
+    description:
+      "Drafts targeted manual actions, heuristic risk assessment, validation checks, and rollback steps.",
     input: "Verified Level 1 diagnosis",
-    output: "Change proposal draft",
+    output: "Approval package (JSON/MD)",
     to: "/remediation",
-    ctaLabel: "Preview boundary",
+    ctaLabel: "Open remediation",
   },
   {
     step: "06",
     title: "Human Approval",
     level: 2,
-    description: "Mandatory review by an engineer before any infrastructure change could ever run.",
+    description:
+      "Explicit approve, reject, or needs-more-evidence decision with signed receipt. Zero automated execution.",
     input: "Approval package & proof",
-    output: "Go / no-go decision",
+    output: "Decision receipt & audit trail",
     to: "/remediation",
-    ctaLabel: "Preview gate",
+    ctaLabel: "Open approval gate",
     gate: true,
   },
 ];
@@ -113,9 +115,9 @@ function StageBox({
           }`}
         >
           {stage.gate
-            ? "Mandatory Gate · Planned"
+            ? "Level 2 · Approval Gate"
             : isLevel2
-              ? "Level 2 · Planned"
+              ? "Level 2 · Live"
               : "Level 1 · Live"}
         </span>
       </div>
@@ -199,13 +201,13 @@ export interface WorkflowDiagramProps {
 }
 
 /**
- * Connected architectural schematic showing TRINITY's 6-stage incident lifecycle,
+ * Connected architectural schematic showing TRACEFORGE's 6-stage incident lifecycle,
  * the adaptive evidence-gap loop between stages 02 and 03, and the explicit
- * Level 1 (read-only live) to Level 2 (human-approved planned) boundary.
+ * Level 1 (read-only investigation) to Level 2 (non-executing approval gate) boundary.
  */
 export function WorkflowDiagram({ activeScenarioId }: WorkflowDiagramProps) {
   const resolveHref = (stage: StageSpec): string => {
-    if (!activeScenarioId || stage.level === 2) {
+    if (!activeScenarioId) {
       return stage.to;
     }
     const base = `/investigate/${encodeURIComponent(activeScenarioId)}`;
@@ -216,6 +218,9 @@ export function WorkflowDiagram({ activeScenarioId }: WorkflowDiagramProps) {
         return `${base}/hypotheses`;
       case "04":
         return `${base}/diagnosis`;
+      case "05":
+      case "06":
+        return `${base}/remediation`;
       default:
         return `${base}/progress`;
     }
@@ -241,7 +246,7 @@ export function WorkflowDiagram({ activeScenarioId }: WorkflowDiagramProps) {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-3.5 border border-dashed border-warning/70 bg-warning/10" aria-hidden="true" />
-            Level 2 planned
+            Level 2 approval (non-executing)
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-4 border-t-[1.5px] border-brand" aria-hidden="true" />
@@ -324,7 +329,7 @@ export function WorkflowDiagram({ activeScenarioId }: WorkflowDiagramProps) {
         <div className="h-px flex-1 border-t border-dashed border-warning/45" />
         <div className="flex items-center gap-2 font-technical text-[10px] uppercase tracking-[0.12em] text-warning">
           <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Read-Only Boundary · Level 2 Planned Scope (No Execution Exists)</span>
+          <span>Read-Only Boundary · Level 2 Approval Gate (No Automated Execution)</span>
           <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
         </div>
         <div className="h-px flex-1 border-t border-dashed border-warning/45" />
@@ -338,9 +343,9 @@ export function WorkflowDiagram({ activeScenarioId }: WorkflowDiagramProps) {
               Boundary Specification · Level 1 → Level 2
             </p>
             <p className="mt-2 text-xs leading-5 text-text-secondary">
-              Today, TRACEFORGE stops at Stage 04. Any future Level 2 remediation module will consume
-              only the verified Level 1 diagnosis package and remain gated by explicit engineer
-              sign-off.
+              Level 1 stops at verified diagnosis. Level 2 consumes that diagnosis to produce
+              evidence-backed manual change proposals, validation and rollback plans, and
+              Ed25519-verifiable decision receipts — with execution strictly disabled.
             </p>
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border-subtle pt-3 font-technical text-[11px]">
@@ -354,14 +359,14 @@ export function WorkflowDiagram({ activeScenarioId }: WorkflowDiagramProps) {
               <dt className="text-[10px] uppercase tracking-[0.08em] text-text-muted">
                 Execution gate
               </dt>
-              <dd className="mt-0.5 text-warning">Human approval required</dd>
+              <dd className="mt-0.5 text-warning">Human approval · manual only</dd>
             </div>
           </dl>
         </div>
         <div className="hidden lg:block" aria-hidden="true" />
         <div
           role="list"
-          aria-label="Level 2 planned remediation stages"
+          aria-label="Level 2 remediation and approval stages"
           className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] lg:items-stretch"
         >
           {LEVEL2_STAGES.map((stage, idx) => (

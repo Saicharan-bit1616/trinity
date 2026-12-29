@@ -65,7 +65,7 @@ export const DEFAULT_NODE_POSITIONS: WorkflowPositions = {
   counterfactual: { cx: 540, cy: 462 },
   replay: { cx: 874, cy: 462 },
 
-  // Row 4: Level 2 planned boundary
+  // Row 4: Level 2 non-executing approval gate
   remediation_plan: { cx: 540, cy: 626 },
   human_approval: { cx: 874, cy: 626 },
 };

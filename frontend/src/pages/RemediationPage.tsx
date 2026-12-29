@@ -34,55 +34,55 @@ const LEVEL2_WORKFLOW = [
   {
     step: "02",
     title: "Remediation Recommendation",
-    status: "Planned (Level 2)",
-    implemented: false,
+    status: "Available (Level 2)",
+    implemented: true,
     description:
-      "Proposed corrective actions generated strictly from verified root-cause findings and explicit evidence IDs.",
+      "Deterministic manual actions and read-only checks derived from verified root-cause findings and explicit evidence IDs.",
     icon: Wrench,
   },
   {
     step: "03",
     title: "Impact & Risk Analysis",
-    status: "Planned (Level 2)",
-    implemented: false,
+    status: "Available (Level 2)",
+    implemented: true,
     description:
-      "Assessment of blast radius, affected services, operational risk, and prerequisites before any change is considered.",
+      "Heuristic risk assessment (not calibrated probability), risk factors, blast-radius scope, and supporting or contradicting evidence.",
     icon: AlertTriangle,
   },
   {
     step: "04",
     title: "Validation Plan",
-    status: "Planned (Level 2)",
-    implemented: false,
+    status: "Available (Level 2)",
+    implemented: true,
     description:
-      "Read-only post-change checks and measurable success criteria to verify recovery without masking side effects.",
+      "Read-only post-change checks, expected outcomes, success criteria, and abort conditions to verify recovery safely.",
     icon: CheckSquare,
   },
   {
     step: "05",
     title: "Rollback Strategy",
-    status: "Planned (Level 2)",
-    implemented: false,
+    status: "Available (Level 2)",
+    implemented: true,
     description:
-      "Explicit reversal steps and abort triggers defined ahead of time if validation checks fail.",
+      "Explicit manual reversal procedures, trigger conditions, preconditions, and post-rollback checks. TRACEFORGE never executes rollback.",
     icon: RotateCcw,
   },
   {
     step: "06",
     title: "Approval Package Generation",
-    status: "Planned (Level 2)",
-    implemented: false,
+    status: "Available (Level 2)",
+    implemented: true,
     description:
-      "Immutable, auditable change proposal bundling diagnosis provenance, risk, validation, and rollback instructions.",
+      "Canonical SHA-256-hashed approval packages with optional Ed25519 signatures, expiry windows, and JSON/Markdown exports.",
     icon: PackageCheck,
   },
   {
     step: "07",
     title: "Human Review & Approval Gate",
-    status: "Planned (Level 2)",
-    implemented: false,
+    status: "Available (Level 2)",
+    implemented: true,
     description:
-      "Mandatory human sign-off before any downstream change workflow can proceed. Autonomous execution is never enabled by default.",
+      "Explicit approve, reject, or needs-more-evidence decisions with verifiable receipts. Automated execution is strictly disabled.",
     icon: UserCheck,
   },
 ] as const;
@@ -91,50 +91,50 @@ const APPROVAL_PACKAGE_FIELDS = [
   {
     title: "Proposed remediation",
     description:
-      "Exact target change scoped to the diagnosed component, avoiding unrelated configuration drift.",
+      "Targeted manual changes and read-only checks scoped to the diagnosed component with supporting evidence IDs.",
   },
   {
     title: "Expected impact",
     description:
-      "Services expected to recover, temporary disruptions, and downstream dependency effects.",
+      "Affected services, downstream blast radius, temporary disruptions, and explicit uncertainty disclosures.",
   },
   {
     title: "Risk assessment",
     description:
-      "Categorized operational risk level, failure modes, and confidence limits carried forward from Level 1.",
+      "Heuristic operational risk level, individual risk factors, and confidence limits carried forward from Level 1.",
   },
   {
     title: "Preconditions",
     description:
-      "State checks, backups, permissions, and maintenance constraints that must hold before applying a change.",
+      "State checks, backups, permissions, and operational constraints that must hold before any manual change.",
   },
   {
     title: "Validation steps",
     description:
-      "Targeted read-only queries, health checks, and metric thresholds confirming the incident is resolved.",
+      "Targeted read-only queries, health checks, success criteria, and failure triggers confirming recovery.",
   },
   {
     title: "Rollback strategy",
     description:
-      "Step-by-step revert path and stop conditions to restore the prior known state safely.",
+      "Step-by-step manual revert path, trigger conditions, and post-rollback verification requirements.",
   },
   {
     title: "Evidence supporting the recommendation",
     description:
-      "Links back to immutable Level 1 Evidence Ledger IDs and counterfactual checks justifying the proposal.",
+      "Immutable links back to Level 1 Evidence Ledger IDs, contradictions, trace digest, and diagnosis digest.",
   },
   {
-    title: "Human approval requirements",
+    title: "Human approval & cryptographic verification",
     description:
-      "Required reviewer role, approval rationale, expiration window, and audit trail entry before any execution.",
+      "Reviewer decision, rationale, expiry window, audit record, and Ed25519 package/receipt verification.",
   },
 ] as const;
 
 export function RemediationPage() {
   const { state } = useInvestigation();
 
-  // Read only genuine completed Level 1 diagnosis context from the active session.
-  // Never synthesize remediation proposals, risk levels, or approval packages.
+  // Read genuine completed Level 1 diagnosis context from the active session.
+  // Never synthesize remediation proposals, risk levels, or approval packages here.
   const contextRun = useMemo(() => {
     const preferredId = state.selectedScenarioId;
     if (preferredId) {
@@ -162,52 +162,64 @@ export function RemediationPage() {
   const hasValidContextConfidence =
     typeof contextConfidence === "number" && Number.isFinite(contextConfidence);
 
+  const activeRemediationPath = contextRun
+    ? `/investigate/${encodeURIComponent(contextRun.scenarioId)}/remediation`
+    : "/scenarios";
+
   return (
     <div className="flex flex-col gap-8 pb-6">
       {/* Header */}
       <header className="flex flex-col gap-4 border-b border-border-subtle pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="warning" mono>
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              Future Phase · Level 2 Preview
+            <Badge tone="verified" mono>
+              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+              Level 2 · Implemented
             </Badge>
             <Badge tone="neutral" mono>
-              Read-Only Engine (Level 1)
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Read-Only · Non-Executing
             </Badge>
           </div>
           <h1 className="font-editorial mt-3 text-3xl font-normal tracking-[-0.015em] text-text-primary sm:text-[2.25rem]">
-            Human-Controlled Remediation Architecture
+            Remediation &amp; Human Approval Workflow
           </h1>
           <p className="mt-2 text-sm leading-6 text-text-secondary sm:text-base">
-            This page previews the planned Level 2 workflow connecting TRACEFORGE&apos;s verified
-            Level 1 root-cause diagnosis to a human-reviewed change approval package. No
-            remediation backend endpoints exist yet, and TRACEFORGE performs zero infrastructure writes.
+            TRACEFORGE Level 2 turns verified Level 1 investigations into evidence-backed approval
+            packages with risk analysis, validation checks, manual rollback steps, explicit human
+            decisions, and Ed25519 signature verification. TRACEFORGE never executes changes or
+            rollbacks automatically.
           </p>
         </div>
 
-        <Link to="/scenarios" className={buttonClassName("secondary", "sm", "shrink-0")}>
-          Explore Level 1 Scenarios
+        <Link to={activeRemediationPath} className={buttonClassName("primary", "sm", "shrink-0")}>
+          {contextRun ? "Open Remediation Workspace" : "Choose Scenario to Investigate"}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </header>
 
-      {/* Honest availability disclosure */}
+      {/* Honest safety & trust boundary disclosure */}
       <div
         role="note"
-        aria-label="Level 2 availability notice"
+        aria-label="Level 2 safety and trust boundaries"
         className="rounded-[var(--radius-card-lg)] border border-warning/40 bg-warning/10 p-4 text-sm"
       >
         <div className="flex items-start gap-3">
           <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <h2 className="font-semibold text-text-primary">
-              Not implemented in Level 1 — preview only
+              Strictly non-executing — key trust &amp; stateless boundaries apply
             </h2>
             <p className="mt-1 leading-6 text-text-secondary">
-              The current backend exposes only read-only investigation and replay endpoints. No
-              remediation recommendations, risk assessments, approval packages, or execution
-              controls are generated or active in this release.
+              Approval packages and decision receipts always enforce{" "}
+              <code className="font-technical text-text-primary">execution_enabled: false</code>.
+              Reviewer identity is self-asserted (not authenticated via SSO), risk and confidence
+              scores are heuristic (not calibrated probabilities), and stateless operation does not
+              enforce global single-decision uniqueness. Ed25519 signing requires{" "}
+              <code className="break-all font-technical text-text-primary">
+                TRINITY_APPROVAL_SIGNING_PRIVATE_KEY_B64
+              </code>
+              ; otherwise TRACEFORGE operates transparently in unsigned mode.
             </p>
           </div>
         </div>
@@ -265,7 +277,7 @@ export function RemediationPage() {
 
             <div className="rounded-[var(--radius-control)] border border-border-subtle bg-surface-2/50 p-3.5 text-sm">
               <p className="font-technical text-[11px] uppercase tracking-[0.06em] text-text-muted">
-                Level 1 Root-Cause Statement (Stage 01 Input Only)
+                Level 1 Root-Cause Statement (Stage 01 Input)
               </p>
               <p className="mt-1.5 leading-6 text-text-primary">
                 {contextRun.data.outcome.report.diagnosis.root_cause_statement}
@@ -287,6 +299,13 @@ export function RemediationPage() {
 
               <div className="flex flex-wrap gap-2">
                 <Link
+                  to={`/investigate/${encodeURIComponent(contextRun.scenarioId)}/remediation`}
+                  className={buttonClassName("primary", "sm")}
+                >
+                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                  Generate Approval Package
+                </Link>
+                <Link
                   to={`/investigate/${encodeURIComponent(contextRun.scenarioId)}/diagnosis`}
                   className={buttonClassName("secondary", "sm")}
                 >
@@ -304,8 +323,9 @@ export function RemediationPage() {
             </div>
 
             <p className="text-xs text-text-muted">
-              Heuristic confidence score, not a calibrated probability. This Level 1 diagnosis is
-              shown strictly as context — no Level 2 remediation proposal has been computed for it.
+              Heuristic confidence score, not a calibrated probability. Open the Remediation tab on
+              this investigation to generate a deterministic approval package, record a human
+              decision, verify Ed25519 signatures, or export JSON and Markdown.
             </p>
           </Card>
         ) : (
@@ -314,11 +334,11 @@ export function RemediationPage() {
               <ClipboardCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
               <div>
                 <h3 className="text-sm font-semibold text-text-primary">
-                  Run a Level 1 investigation to attach real diagnosis context
+                  Run a Level 1 investigation to open its Remediation workspace
                 </h3>
                 <p className="mt-1 text-xs leading-5 text-text-secondary">
-                  Once you investigate a scenario, its real read-only diagnosis summary will appear
-                  here as Stage 01 context without fabricating remediation actions.
+                  Select any allowlisted scenario, complete its read-only investigation, and move
+                  straight into the Remediation tab to generate an evidence-backed approval package.
                 </p>
               </div>
             </div>
@@ -330,11 +350,11 @@ export function RemediationPage() {
         )}
       </section>
 
-      {/* 7-stage intended Level 2 workflow */}
+      {/* 7-stage implemented Level 2 workflow */}
       <section aria-labelledby="level2-workflow-heading" className="flex flex-col gap-4">
         <div className="max-w-2xl">
           <p className="font-technical text-xs uppercase tracking-[0.1em] text-brand">
-            Intended Architecture
+            Level 2 Workflow
           </p>
           <h2
             id="level2-workflow-heading"
@@ -343,8 +363,8 @@ export function RemediationPage() {
             Seven-stage gated remediation workflow
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            Only Stage 01 is implemented today. Stages 02–07 are planned extensions requiring
-            explicit human oversight.
+            All seven stages are implemented in the read-only backend and Remediation workspace.
+            Human approval remains the final boundary — TRACEFORGE never executes changes.
           </p>
         </div>
 
@@ -386,7 +406,7 @@ export function RemediationPage() {
         </ol>
       </section>
 
-      {/* Approval package schema preview */}
+      {/* Approval package contents */}
       <section aria-labelledby="approval-package-heading" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -394,54 +414,57 @@ export function RemediationPage() {
               id="approval-package-heading"
               className="text-xl font-semibold tracking-tight text-text-primary"
             >
-              Planned Approval Package Contents
+              Approval Package Contents
             </h2>
             <p className="mt-1 text-sm text-text-secondary">
-              Every future Level 2 remediation proposal will require these structured sections
-              before human review can begin.
+              Every generated Level 2 approval package includes these structured, exportable sections
+              before human review begins.
             </p>
           </div>
-          <Badge tone="neutral" mono>
-            Schema preview · not populated
+          <Badge tone="verified" mono>
+            Enforced by Level 2 schema
           </Badge>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {APPROVAL_PACKAGE_FIELDS.map(({ title, description }) => (
-            <Card key={title} padding="sm" className="flex flex-col gap-2 bg-surface-1/70">
+            <Card key={title} padding="sm" className="flex flex-col gap-2 bg-surface-1/90">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-sm font-medium text-text-primary">{title}</h3>
                 <ShieldCheck
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-muted"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-verified"
                   aria-hidden="true"
                 />
               </div>
               <p className="text-xs leading-5 text-text-secondary">{description}</p>
-              <span className="mt-auto pt-1 font-technical text-[11px] text-text-muted">
-                Pending Level 2 backend
+              <span className="mt-auto pt-1 font-technical text-[11px] text-verified">
+                Included in JSON &amp; Markdown export
               </span>
             </Card>
           ))}
         </div>
       </section>
 
-      {/* Explicit non-interactive gate notice */}
+      {/* Explicit non-executing gate notice */}
       <section aria-label="Approval gate status">
         <Card className="flex flex-col gap-3 border-border-strong bg-surface-2/40 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
             <div>
               <h2 className="text-sm font-semibold text-text-primary">
-                Human approval gate is not active in Level 1
+                Human approval gate is active and non-executing
               </h2>
               <p className="mt-1 text-xs leading-5 text-text-secondary">
-                No approve, reject, or execute controls are rendered here because there is no
-                remediation engine or approval workflow behind this preview.
+                Engineers can record{" "}
+                <span className="font-technical text-text-primary">approved_for_manual_change</span>,{" "}
+                <span className="font-technical text-text-primary">rejected</span>, or{" "}
+                <span className="font-technical text-text-primary">needs_more_evidence</span>{" "}
+                decisions inside each scenario&apos;s Remediation tab. No execute controls exist.
               </p>
             </div>
           </div>
-          <Badge tone="warning" mono className="shrink-0">
-            Read-only release
+          <Badge tone="neutral" mono className="shrink-0">
+            execution_enabled: false
           </Badge>
         </Card>
       </section>

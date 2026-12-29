@@ -43,16 +43,16 @@ const HOW_IT_WORKS_STEPS = [
   {
     num: "04",
     title: "Recommend",
-    status: "Level 2 · Planned",
-    tone: "warning" as const,
-    body: "Will draft targeted remediation options with risk, validation, and rollback plans tied to evidence IDs.",
+    status: "Level 2 · Live",
+    tone: "verified" as const,
+    body: "Generates evidence-linked remediation options with heuristic risk analysis, validation checks, and manual rollback plans.",
   },
   {
     num: "05",
     title: "Human Approval",
-    status: "Mandatory Gate",
-    tone: "warning" as const,
-    body: "Requires explicit engineer review before any future infrastructure change could ever be executed.",
+    status: "Level 2 · Gate",
+    tone: "brand" as const,
+    body: "Records explicit approve, reject, or needs-more-evidence decisions with Ed25519 receipts. Zero automated execution.",
   },
 ] as const;
 
@@ -60,50 +60,50 @@ const CORE_CAPABILITIES = [
   {
     num: "01",
     title: "Evidence Ledger",
-    scope: "live",
+    scope: "level1",
     body: "Append-only record of inspected artifacts with provenance, timestamps, secret redaction, and SHA-256 content hashes.",
   },
   {
     num: "02",
     title: "Competing Hypotheses",
-    scope: "live",
+    scope: "level1",
     body: "Evaluates multiple candidate root causes side-by-side across supporting, refuting, and inconclusive evidence.",
   },
   {
     num: "03",
     title: "Adaptive Investigation",
-    scope: "live",
+    scope: "level1",
     body: "Prioritizes unseen evidence sources by expected information gain within configured step, tool, and time budgets.",
   },
   {
     num: "04",
     title: "Root Cause Diagnosis",
-    scope: "live",
+    scope: "level1",
     body: "Produces structured diagnosis outcomes with explicit limitations and heuristic confidence disclosures.",
   },
   {
     num: "05",
     title: "Timeline and Blast Radius",
-    scope: "live",
+    scope: "level1",
     body: "Separates timestamped facts from inferred causal arcs and distinguishes direct, downstream, and unconfirmed impact.",
   },
   {
     num: "06",
     title: "Counterfactual Verification",
-    scope: "live",
+    scope: "level1",
     body: "Runs deterministic challenge checks attempting to falsify the leading explanation before concluding.",
   },
   {
     num: "07",
     title: "Forensic Replay",
-    scope: "live",
+    scope: "level1",
     body: "Replays recorded traces and raw JSON slices to verify consistency while disclosing unauthenticated narrative fields.",
   },
   {
     num: "08",
     title: "Human-Controlled Remediation",
-    scope: "planned",
-    body: "Planned Level 2 workflow for change proposals and engineer sign-off. Zero automated writes exist in this release.",
+    scope: "level2",
+    body: "Produces approval packages with risk, validation, rollback, human decisions, Ed25519 verification, and JSON/Markdown exports. Never executes changes.",
   },
 ] as const;
 
@@ -216,8 +216,8 @@ function HeroInvestigationVisual({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface-2/50 px-4 py-2 font-technical text-[11px] text-text-muted">
         <span>
           {totalScenarios !== null
-            ? `${totalScenarios} live demo bundles · ${totalArtifacts} artifacts`
-            : "Connecting to live scenario registry…"}
+            ? `${totalScenarios} synthetic demo bundles · ${totalArtifacts} artifacts`
+            : "Connecting to scenario registry…"}
         </span>
         <Link to="/scenarios" className="font-medium text-brand hover:underline">
           Browse registry →
@@ -476,8 +476,8 @@ export function LandingPage() {
             <div key={cap.num} className="flex flex-col gap-2 border-l border-border-strong pl-4">
               <div className="flex items-center justify-between font-technical text-[10px]">
                 <span className="text-text-muted">{cap.num}</span>
-                <span className={cap.scope === "live" ? "text-verified" : "text-warning"}>
-                  {cap.scope === "live" ? "Level 1" : "Level 2 · Planned"}
+                <span className={cap.scope === "level1" ? "text-verified" : "text-brand"}>
+                  {cap.scope === "level1" ? "Level 1" : "Level 2 · Read-Only"}
                 </span>
               </div>
               <h3 className="text-sm font-semibold text-text-primary">{cap.title}</h3>
@@ -588,8 +588,9 @@ export function LandingPage() {
             Run a real read-only investigation
           </h2>
           <p className="mt-1.5 text-sm leading-6 text-text-secondary">
-            Explore all seven synthetic incident scenarios, inspect redacted evidence records, walk
-            the interactive orchestration graph, and verify recorded trace replay.
+            Explore all seven synthetic incident scenarios, inspect redacted evidence records,
+            walk the interactive workflow graph, review Level 2 approval packages, and verify
+            Ed25519 signatures.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-3">

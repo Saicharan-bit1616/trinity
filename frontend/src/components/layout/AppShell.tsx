@@ -141,10 +141,10 @@ export function AppShell({ children }: AppShellProps) {
       },
       {
         label: "Remediation",
-        ariaLabel: "Remediation — Planned Level 2 preview",
+        ariaLabel: "Remediation — Evidence-backed recommendations & human approval",
         link: "/remediation",
-        meta: "L2 · planned",
-        cursorLabel: "Preview",
+        meta: "L2 · gate",
+        cursorLabel: "Review",
         active: location.pathname.startsWith("/remediation"),
       },
     ];

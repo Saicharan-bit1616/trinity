@@ -260,7 +260,8 @@ describe("Landing page", () => {
 
     expect(screen.getByRole("heading", { name: /Evidence Ledger/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Human-Controlled Remediation/i })).toBeInTheDocument();
-    expect(screen.getByText(/Zero automated writes exist in this release/i)).toBeInTheDocument();
+    expect(screen.getByText(/Never executes changes\./i)).toBeInTheDocument();
+    expect(screen.getByText("Level 2 · Read-Only")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /^GitHub$/i }),
     ).toHaveAttribute("href", "https://github.com/Saicharan-bit1616/trinity");

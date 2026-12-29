@@ -121,9 +121,10 @@ export const DEFAULT_300_CHOICES: readonly SafeRedirectChoice[] = [
     description: "Return to the TRACEFORGE landing page and architecture schematic.",
   },
   {
-    label: "Remediation Architecture (Level 2)",
+    label: "Remediation & Approval (Level 2)",
     to: "/remediation",
-    description: "Preview the planned human-controlled remediation boundary.",
+    description:
+      "Review evidence-backed recommendations, risk analysis, validation, rollback, and human approval.",
   },
 ];
 

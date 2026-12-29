@@ -134,7 +134,7 @@ export function WorkflowTab() {
         <span className="font-semibold text-text-primary">Viewer boundary:</span> This canvas is a
         read-only investigation viewer reflecting the real Python engine topology and completed
         trace. Pipeline nodes cannot be rewired or executed arbitrarily, and Level 2 remediation
-        remains planned with zero write access.
+        generates manual approval packages only with zero write access.
       </Card>
 
       <WorkflowNodeInspector

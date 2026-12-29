@@ -296,12 +296,13 @@ const SAMPLE_OUTCOME: InvestigateResponse["outcome"] = {
 };
 
 describe("workflowModel", () => {
-  it("builds 8 Level 1 stages, adaptive planner hub, 3 conditional branches, and 2 Level 2 planned nodes", () => {
+  it("builds 8 Level 1 stages, adaptive planner hub, 3 conditional branches, and 2 Level 2 non-executing nodes", () => {
     const graph = buildWorkflowGraph(SAMPLE_OUTCOME, null, false);
     expect(graph.nodes).toHaveLength(14);
     expect(graph.nodeMap.get("planner")?.kind).toBe("hub");
     expect(graph.nodeMap.get("remediation_plan")?.level).toBe(2);
-    expect(graph.nodeMap.get("human_approval")?.status).toBe("planned");
+    expect(graph.nodeMap.get("remediation_plan")?.targetTab).toBe("remediation");
+    expect(graph.nodeMap.get("human_approval")?.status).toBe("ready");
     expect(mapStepToWorkflowNode(SAMPLE_OUTCOME.trace.steps[0]!)).toBe("detection");
     expect(mapStepToWorkflowNode(SAMPLE_OUTCOME.trace.steps[1]!)).toBe("planner");
     expect(getActiveEdgesForStep(SAMPLE_OUTCOME.trace.steps[1]!)).toContain("planner->hyp_test");

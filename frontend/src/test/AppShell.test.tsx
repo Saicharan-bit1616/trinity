@@ -64,9 +64,9 @@ describe("AppShell and routes", () => {
       }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Human-Controlled Remediation Architecture" }),
+      await screen.findByRole("heading", { name: "Remediation & Human Approval Workflow" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Not implemented in Level 1/i)).toBeInTheDocument();
+    expect(screen.getByText(/Level 2 · Implemented/i)).toBeInTheDocument();
   });
 
   it("renders all five investigation workspace tab routes", async () => {

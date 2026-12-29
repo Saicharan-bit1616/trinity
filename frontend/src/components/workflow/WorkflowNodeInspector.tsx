@@ -46,7 +46,13 @@ export function WorkflowNodeInspector({
     <Drawer
       open={node !== null}
       title={node ? `${node.stepCode} · ${node.title}` : "Workflow stage"}
-      subtitle={node ? (node.level === 2 ? "Level 2 · Planned boundary" : "Level 1 · Read-only engine stage") : undefined}
+      subtitle={
+        node
+          ? node.level === 2
+            ? "Level 2 · Non-executing approval gate"
+            : "Level 1 · Read-only engine stage"
+          : undefined
+      }
       onClose={onClose}
       widthClass="max-w-lg"
     >
@@ -60,7 +66,7 @@ export function WorkflowNodeInspector({
               </Badge>
               <Badge tone={node.level === 1 ? "verified" : "warning"} mono>
                 <Lock className="h-3 w-3" aria-hidden="true" />
-                {node.level === 1 ? "read-only live" : "planned — not implemented"}
+                {node.level === 1 ? "read-only live" : "level 2 · non-executing"}
               </Badge>
             </div>
             {targetHref ? (

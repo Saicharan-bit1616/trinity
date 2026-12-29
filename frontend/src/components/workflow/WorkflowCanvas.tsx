@@ -489,11 +489,11 @@ export function WorkflowCanvas({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-4 border-t-[1.75px] border-dashed border-warning" aria-hidden="true" />
-            Inferred / planned
+            Inferred / approval boundary
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-3.5 rounded-[2px] border border-dashed border-warning bg-warning/[0.06]" aria-hidden="true" />
-            Level 2 (not implemented)
+            Level 2 (non-executing)
           </span>
         </div>
         <span className="font-technical text-text-muted">
@@ -634,7 +634,7 @@ export function WorkflowCanvas({
               fontFamily="ui-monospace, monospace"
               letterSpacing="0.08em"
             >
-              READ-ONLY SECURITY BOUNDARY · LEVEL 2 PLANNED SCOPE (NO EXECUTION EXISTS)
+              READ-ONLY BOUNDARY · LEVEL 2 APPROVAL GATE (NON-EXECUTING)
             </text>
 
             {/* Edges dynamically updated on every node move */}
@@ -742,7 +742,7 @@ export function WorkflowCanvas({
                     {active ? (
                       <span className="font-semibold text-brand">playing</span>
                     ) : node.level === 2 ? (
-                      <span className="text-warning">planned</span>
+                      <span className="text-warning">approval</span>
                     ) : null}
                     <GripVertical
                       className="h-3 w-3 text-text-muted/55"
@@ -768,7 +768,7 @@ export function WorkflowCanvas({
           { label: "Level 1 · Pipeline & Adaptive Hub", items: mobileGroups.pipeline },
           { label: "Conditional Evidence Branches", items: mobileGroups.branches },
           { label: "Synthesis & Verification", items: mobileGroups.synthesis },
-          { label: "Level 2 · Planned (Not Implemented)", items: mobileGroups.planned },
+          { label: "Level 2 · Remediation & Approval (Non-Executing)", items: mobileGroups.planned },
         ].map((group) => (
           <div key={group.label} className="flex flex-col gap-2">
             <p className="font-technical text-[10px] uppercase tracking-[0.08em] text-text-muted">
