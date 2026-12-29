@@ -8,13 +8,13 @@
 
 Built for the **Shaastra 2027 · IITM FedEx SMART Center Hackathon**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20TRACEFORGE-b44e2b?style=for-the-badge)](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20TRACEFORGE-b44e2b?style=for-the-badge)](https://trinity-68v99gi9z-teamhydera.vercel.app/)
 ![Release](https://img.shields.io/badge/release-v0.3.0-211f1b?style=for-the-badge)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3f6b4b?style=for-the-badge)
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-963f22?style=for-the-badge)
 ![Safety](https://img.shields.io/badge/investigation-read--only-3f6b4b?style=for-the-badge)
 
-[Live Demo](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi) · [Quickstart](#quickstart) · [Live Prometheus Demo](#live-prometheus-demo) · [API Reference](#api-reference) · [Attestation](#cryptographic-attestation) · [Limitations](#honest-limitations)
+[Live Demo](https://trinity-68v99gi9z-teamhydera.vercel.app/) · [Quickstart](#quickstart) · [Live Prometheus Demo](#live-prometheus-demo) · [API Reference](#api-reference) · [Attestation](#cryptographic-attestation) · [Limitations](#honest-limitations)
 
 </div>
 
@@ -24,7 +24,7 @@ Built for the **Shaastra 2027 · IITM FedEx SMART Center Hackathon**
 
 ## Live Demo
 
-**[Open the public TRACEFORGE demo](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi)**
+**[Open the public TRACEFORGE demo](https://trinity-68v99gi9z-teamhydera.vercel.app/)**
 
 Open the live demo to explore TRACEFORGE's incident investigation workflow. This is the tested public share URL; use it rather than older deployment-specific links that may require Vercel team access.
 
@@ -44,7 +44,7 @@ TRACEFORGE turns an abnormal signal into a structured, inspectable investigation
 4. **Diagnose.** Produces a root-cause assessment with supporting evidence references, a heuristic confidence score, timeline and blast-radius information. Unsupported conclusions are rejected; insufficient evidence is reported honestly.
 5. **Verify.** Records a replayable trace and supports Ed25519 attestation over the full semantic investigation report.
 
-The current engine is deterministic and evidence-driven; it does **not** rely on an LLM to invent a diagnosis. Confidence values are heuristic rankings, not calibrated probabilities.
+The current engine is deterministic and evidence-driven; it does **not** rely on an LLM to invent a diagnosis. Level 2 remediation recommendations are also deterministic and template-based. Confidence and risk values are heuristic rankings, not calibrated probabilities.
 
 ## Architecture at a glance
 
@@ -67,7 +67,7 @@ All investigation connectors are read-only. TRACEFORGE does not apply fixes or m
 
 ## Live application
 
-**[Open the deployed TRACEFORGE application](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi)**
+**[Open the deployed TRACEFORGE application](https://trinity-68v99gi9z-teamhydera.vercel.app/)**
 
 The hosted application runs the portable offline scenario bundles. The Prometheus-backed live integration is demonstrated separately using a local Docker Compose environment; the local Prometheus service is not exposed to the Vercel deployment.
 
@@ -157,7 +157,11 @@ The web workspace exposes the investigation as inspectable stages:
 - **Root-cause diagnosis** — links claims to evidence IDs and records uncertainty.
 - **Forensic replay** — exposes the recorded trace and integrity checks.
 
-The interface also provides evidence coverage, metric comparisons, investigation progress, diagnosis and impact views. The remediation area is labelled as planned; remediation execution and approval workflows are not implemented in this release.
+The interface also provides evidence coverage, metric comparisons, investigation progress, diagnosis and impact views. The hosted demo includes the implemented Level 2 remediation and human-approval workflow: evidence-backed proposals, risk and impact assessment, read-only validation plans, manual rollback guidance, and cryptographically verifiable decision receipts. The workflow stops at human approval; it never executes remediation.
+
+## Level 2 remediation and human approval
+
+The hosted application includes the Level 2 workflow from branch `vercel-preview` (latest frontend polish: `2144d65`). It creates evidence-backed remediation approval packages, assesses heuristic risk and impact, provides read-only validation checks and manual rollback guidance, and records human decisions with optional Ed25519 signatures. It is a **non-executing approval gate**: `execution_enabled` remains `false`; no changes are applied to investigated systems. Reviewer identity is self-asserted, approval state is stateless, and heuristic scores are not calibrated probabilities. See the [`vercel-preview` branch](https://github.com/Saicharan-bit1616/trinity/tree/vercel-preview) for the implementation.
 
 ## API reference
 
@@ -172,6 +176,13 @@ The interface also provides evidence coverage, metric comparisons, investigation
 | `POST` | `/api/investigate/live` | Runs a read-only Prometheus investigation |
 | `POST` | `/api/investigate/evidence` | Investigates caller-supplied normalized evidence |
 | `POST` | `/api/verify-attestation` | Verifies an Ed25519 report attestation |
+| `GET` | `/api/remediation/status` | Reports Level 2 signing readiness |
+| `POST` | `/api/remediation/packages` | Builds a remediation approval package |
+| `POST` | `/api/remediation/packages/from-outcome` | Builds a package from an explicitly unverified client outcome |
+| `POST` | `/api/remediation/packages/sign` | Signs an approval package |
+| `POST` | `/api/remediation/packages/verify` | Verifies an approval package signature |
+| `POST` | `/api/remediation/decisions` | Records a human approval decision and receipt |
+| `POST` | `/api/remediation/decisions/verify` | Verifies a decision receipt |
 
 The API applies request-body and JSON-depth limits, framing checks, and security headers. See `api/` and `docs/` for implementation details.
 
@@ -256,7 +267,7 @@ The project uses the Vercel FastAPI preset and a single-origin ASGI application:
 - Do not set `TRINITY_PROMETHEUS_URL` on Vercel unless the Prometheus service is intentionally reachable from the deployment environment. The local demo Prometheus instance is not publicly exposed.
 - `TRINITY_SIGNING_PRIVATE_KEY_B64` is optional; configure a securely managed persistent key if stable server signing identity is required.
 
-The current hosted demo is available at **[trinity-me7k31o7k-teamhydera.vercel.app](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi)**.
+The current hosted demo is available at **[trinity-me7k31o7k-teamhydera.vercel.app](https://trinity-68v99gi9z-teamhydera.vercel.app/)**.
 
 ## Honest limitations
 
@@ -265,7 +276,7 @@ The current hosted demo is available at **[trinity-me7k31o7k-teamhydera.vercel.a
 - The Prometheus integration is a local, read-only prototype connector; no production third-party observability provider is configured in the hosted demo.
 - Secret redaction uses pattern/key-based defense in depth and cannot guarantee detection of every custom secret format.
 - Ed25519 proves report integrity under the signing key; signer identity requires out-of-band public-key pinning.
-- Level 2 remediation planning, approval packages and remediation execution are not implemented in this release. TRACEFORGE remains read-only.
+- Level 2 remediation planning and human approval packages are implemented in the hosted demo. Remediation execution is intentionally not implemented; TRACEFORGE remains read-only.
 - No `LICENSE` file is currently present in this repository.
 
 ---
