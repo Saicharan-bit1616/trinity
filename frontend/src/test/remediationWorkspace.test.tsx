@@ -10,6 +10,7 @@ import type {
   ApprovalPackageResponse,
   ApprovalPackageSignature,
   ApprovalSignatureVerificationResult,
+  DecisionReceiptSignature,
   InvestigateResponse,
   RemediationStatusResponse,
 } from "../api";
@@ -399,6 +400,36 @@ function makeDecisionResponse(pkg: ApprovalPackage): ApprovalDecisionResponse {
   };
 }
 
+function makeDecisionSignature(
+  decision: ApprovalDecisionResponse["decision"],
+): DecisionReceiptSignature {
+  return {
+    payload: {
+      schema_version: "1.0.0",
+      signature_kind: "approval_decision_receipt",
+      algorithm: "Ed25519",
+      key_id: "1234567890abcdef",
+      decision_id: decision.decision_id,
+      decision_sha256: decision.decision_sha256,
+      decision_canonical_sha256: decision.decision_sha256,
+      package_id: decision.package_id,
+      package_sha256: decision.package_sha256,
+      decision: decision.decision,
+      approver_identity_trust: "self_asserted_demo_actor",
+      decided_at: decision.decided_at,
+      execution_enabled: false,
+      single_decision_enforced: false,
+      previous_decision_id: decision.previous_decision_id,
+      previous_decision_sha256: decision.previous_decision_sha256,
+      signed_at: NOW_TS,
+    },
+    signature_b64: "C".repeat(88),
+    public_key_b64: "B".repeat(44),
+    signer_trust: "server_configured",
+    scope: "Ed25519 receipt binding scope.",
+  };
+}
+
 function makeStatus(signingConfigured = true): RemediationStatusResponse {
   return {
     execution_enabled: false,
@@ -425,7 +456,7 @@ function setupCommonFetch(handlers: {
   generate?: () => Response;
   decision?: () => Response;
   verifyPkg?: (body: Record<string, unknown>) => Response;
-  verifyDecision?: () => Response;
+  verifyDecision?: (body: Record<string, unknown>) => Response;
 }) {
   return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input.toString();
@@ -508,9 +539,10 @@ function setupCommonFetch(handlers: {
       );
     }
     if (url === "/api/remediation/decisions/verify") {
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       return Promise.resolve(
         handlers.verifyDecision
-          ? handlers.verifyDecision()
+          ? handlers.verifyDecision(body)
           : jsonResp({
               valid: false,
               signature_valid: false,
@@ -689,5 +721,273 @@ describe("Level 2 Phase 5 Remediation Workspace", () => {
     expect(
       await screen.findByText(/did not match the expected safe schema/i),
     ).toBeInTheDocument();
+  });
+
+  it("uploads and verifies a signed decision receipt with embedded, required-pinned, and caller-pinned key modes", async () => {
+    const capturedBodies: Record<string, unknown>[] = [];
+    const fetchMock = setupCommonFetch({
+      verifyDecision: (body) => {
+        capturedBodies.push(body);
+        const hasKey = Boolean(body.trusted_public_key_b64);
+        const requirePinned = Boolean(body.require_pinned_key);
+        if (!body.signature) {
+          return jsonResp({
+            valid: false,
+            signature_valid: false,
+            status: "missing_signature",
+            key_id: null,
+            key_trust: "none",
+            key_pinned: false,
+            reviewer_identity_authenticated: false,
+            single_decision_enforced: false,
+            bindings_checked: [],
+            mismatches: ["Decision receipt signature is missing"],
+            scope: "Ed25519 receipt scope.",
+          } satisfies ApprovalSignatureVerificationResult);
+        }
+        if (requirePinned && !hasKey) {
+          return jsonResp({
+            valid: false,
+            signature_valid: false,
+            status: "unknown_signing_key",
+            key_id: "1234567890abcdef",
+            key_trust: "embedded_untrusted_key",
+            key_pinned: false,
+            reviewer_identity_authenticated: false,
+            single_decision_enforced: false,
+            bindings_checked: [],
+            mismatches: ["Caller-pinned public key is required."],
+            scope: "Ed25519 receipt scope.",
+          } satisfies ApprovalSignatureVerificationResult);
+        }
+        return jsonResp({
+          valid: true,
+          signature_valid: true,
+          status: hasKey ? "valid_caller_pinned" : "valid_embedded_untrusted_key",
+          key_id: "1234567890abcdef",
+          key_trust: hasKey ? "caller_pinned" : "embedded_untrusted_key",
+          key_pinned: hasKey,
+          reviewer_identity_authenticated: false,
+          single_decision_enforced: false,
+          bindings_checked: ["decision_digest_verified", "package_sha256_matches"],
+          mismatches: [],
+          scope: "Ed25519 receipt scope.",
+        } satisfies ApprovalSignatureVerificationResult);
+      },
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const user = await openRemediationAfterInvestigation();
+    await user.click(screen.getByRole("button", { name: /Generate Approval Package/i }));
+    await screen.findByRole("region", { name: /Verify Decision Receipt/i });
+
+    const pkg = makeApprovalPackage();
+    const baseDecision = makeDecisionResponse(pkg);
+    const signedReceipt: ApprovalDecisionResponse = {
+      ...baseDecision,
+      signature: makeDecisionSignature(baseDecision.decision),
+    };
+
+    const fileInput = screen.getByLabelText(/Upload Decision Receipt JSON/i);
+    const signedFile = new File([JSON.stringify(signedReceipt)], "traceforge-decision-valid.json", {
+      type: "application/json",
+    });
+    await user.upload(fileInput, signedFile);
+
+    const verifyRegion = screen.getByRole("region", { name: /Verify Decision Receipt/i });
+    expect(await within(verifyRegion).findByText("traceforge-decision-valid.json")).toBeInTheDocument();
+    expect(within(verifyRegion).getByText("signature attached")).toBeInTheDocument();
+    expect(within(verifyRegion).getByText("dec-dddddddd-0001")).toBeInTheDocument();
+
+    // 1. Embedded untrusted key (blank key, requirePinned unchecked)
+    await user.click(within(verifyRegion).getByRole("button", { name: /Verify Uploaded Receipt/i }));
+    const resultCard = await screen.findByRole("region", {
+      name: "Uploaded Decision Receipt Verification Result",
+    });
+    expect(within(resultCard).getByText(/NOT independently trusted/i)).toBeInTheDocument();
+    expect(within(resultCard).getByText(/decision_id: dec-dddddddd-0001/i)).toBeInTheDocument();
+    expect(within(resultCard).getByText(/key_pinned: false/i)).toBeInTheDocument();
+    expect(within(resultCard).getByText(/reviewer_identity_authenticated: false/i)).toBeInTheDocument();
+    expect(capturedBodies[0]).toMatchObject({
+      package: { package_id: pkg.package_id, package_sha256: pkg.package_sha256 },
+      decision: { decision_id: "dec-dddddddd-0001" },
+      signature: { signature_b64: "C".repeat(88) },
+      require_pinned_key: false,
+    });
+    expect(capturedBodies[0]).not.toHaveProperty("trusted_public_key_b64");
+
+    // 2. Require caller-pinned key without providing one -> unknown_signing_key
+    await user.click(
+      screen.getByRole("checkbox", { name: /Require caller-pinned public key/i }),
+    );
+    await user.click(within(verifyRegion).getByRole("button", { name: /Verify Uploaded Receipt/i }));
+    expect(
+      await screen.findByText(/Caller-pinned public key is required/i),
+    ).toBeInTheDocument();
+    expect(capturedBodies[1]).toMatchObject({ require_pinned_key: true });
+
+    // 3. Reuse existing caller-pinned key input -> valid_caller_pinned
+    await user.click(screen.getByRole("button", { name: /Use server-reported public key/i }));
+    await user.click(within(verifyRegion).getByRole("button", { name: /Verify Uploaded Receipt/i }));
+    const pinnedCard = await screen.findByRole("region", {
+      name: "Uploaded Decision Receipt Verification Result",
+    });
+    expect(within(pinnedCard).getByText("Valid (caller-pinned key)")).toBeInTheDocument();
+    expect(within(pinnedCard).getByText(/key_pinned: true/i)).toBeInTheDocument();
+    expect(capturedBodies[2]).toMatchObject({
+      trusted_public_key_b64: "B".repeat(44),
+      require_pinned_key: true,
+    });
+
+    // Clear removes loaded receipt and result card
+    await user.click(within(verifyRegion).getByRole("button", { name: /Clear/i }));
+    expect(
+      screen.queryByRole("region", { name: "Uploaded Decision Receipt Verification Result" }),
+    ).not.toBeInTheDocument();
+    expect(within(verifyRegion).queryByText("traceforge-decision-valid.json")).not.toBeInTheDocument();
+
+    // 4. Unsigned receipt -> missing_signature
+    const unsignedFile = new File(
+      [JSON.stringify({ decision: baseDecision.decision, signature: null })],
+      "traceforge-decision-unsigned.json",
+      { type: "application/json" },
+    );
+    await user.upload(fileInput, unsignedFile);
+    expect(await within(verifyRegion).findByText("unsigned")).toBeInTheDocument();
+    await user.click(within(verifyRegion).getByRole("button", { name: /Verify Uploaded Receipt/i }));
+    const unsignedCard = await screen.findByRole("region", {
+      name: "Uploaded Decision Receipt Verification Result",
+    });
+    expect(within(unsignedCard).getByText("Unsigned (missing signature)")).toBeInTheDocument();
+  });
+
+  it("handles tampered decision receipts (invalid_signature and HTTP 422), invalid JSON, and package mismatch warnings", async () => {
+    let return422 = false;
+    vi.stubGlobal(
+      "fetch",
+      setupCommonFetch({
+        verifyDecision: () => {
+          if (return422) {
+            return jsonResp(
+              {
+                error: {
+                  code: "validation_error",
+                  message: "decision_sha256 does not match canonical decision payload.",
+                },
+              },
+              422,
+            );
+          }
+          return jsonResp({
+            valid: false,
+            signature_valid: false,
+            status: "invalid_signature",
+            key_id: "1234567890abcdef",
+            key_trust: "caller_pinned",
+            key_pinned: true,
+            reviewer_identity_authenticated: false,
+            single_decision_enforced: false,
+            bindings_checked: ["decision_digest_verified"],
+            mismatches: ["Ed25519 signature verification failed for decision receipt."],
+            scope: "Ed25519 receipt scope.",
+          } satisfies ApprovalSignatureVerificationResult);
+        },
+      }),
+    );
+
+    const user = await openRemediationAfterInvestigation();
+    await user.click(screen.getByRole("button", { name: /Generate Approval Package/i }));
+    await screen.findByRole("region", { name: /Verify Decision Receipt/i });
+
+    const verifyRegion = screen.getByRole("region", { name: /Verify Decision Receipt/i });
+    const fileInput = screen.getByLabelText(/Upload Decision Receipt JSON/i);
+
+    // Invalid JSON upload shows inline alert without calling backend
+    const badJsonFile = new File(["{not valid json"], "broken.json", { type: "application/json" });
+    await user.upload(fileInput, badJsonFile);
+    expect(await within(verifyRegion).findByRole("alert")).toHaveTextContent(
+      /not valid JSON/i,
+    );
+
+    // Missing decision object shows inline alert
+    const missingDecisionFile = new File([JSON.stringify({ hello: "world" })], "wrong.json", {
+      type: "application/json",
+    });
+    await user.upload(fileInput, missingDecisionFile);
+    expect(await within(verifyRegion).findByRole("alert")).toHaveTextContent(
+      /Missing valid 'decision' object/i,
+    );
+
+    // Tampered receipt bound to a different package shows warning & backend invalid_signature result
+    const pkg = makeApprovalPackage();
+    const tamperedBase = makeDecisionResponse(pkg);
+    const tamperedReceipt: ApprovalDecisionResponse = {
+      ...tamperedBase,
+      decision: {
+        ...tamperedBase.decision,
+        package_sha256: HASH_A,
+      },
+      signature: makeDecisionSignature({
+        ...tamperedBase.decision,
+        package_sha256: HASH_A,
+      }),
+    };
+    const tamperedFile = new File(
+      [JSON.stringify(tamperedReceipt)],
+      "traceforge-decision-tampered.json",
+      { type: "application/json" },
+    );
+    await user.upload(fileInput, tamperedFile);
+    expect(
+      await within(verifyRegion).findByText(/references a different package ID or SHA-256/i),
+    ).toBeInTheDocument();
+
+    await user.click(within(verifyRegion).getByRole("button", { name: /Verify Uploaded Receipt/i }));
+    const tamperedCard = await screen.findByRole("region", {
+      name: "Uploaded Decision Receipt Verification Result",
+    });
+    expect(within(tamperedCard).getByText("Invalid signature")).toBeInTheDocument();
+    expect(within(tamperedCard).getByText(/valid: false · signature_valid: false/i)).toBeInTheDocument();
+    expect(
+      within(tamperedCard).getByText(/Ed25519 signature verification failed for decision receipt/i),
+    ).toBeInTheDocument();
+
+    // Unrehashed tampered receipt returning HTTP 422 displays ErrorBanner cleanly
+    return422 = true;
+    await user.click(within(verifyRegion).getByRole("button", { name: /Verify Uploaded Receipt/i }));
+    expect(
+      await screen.findByText(/decision_sha256 does not match canonical decision payload/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Uploaded Decision Receipt Verification Result" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("wraps require-pinned-key checkbox text and inline code in a single span for clean mobile wrapping", async () => {
+    vi.stubGlobal("fetch", setupCommonFetch({}));
+
+    const user = await openRemediationAfterInvestigation();
+    await user.click(screen.getByRole("button", { name: /Generate Approval Package/i }));
+
+    const checkbox = await screen.findByRole("checkbox", {
+      name: /Require caller-pinned public key/i,
+    });
+    const label = checkbox.closest("label");
+    expect(label).not.toBeNull();
+    expect(label).toHaveClass("flex", "items-start", "gap-2");
+    expect(checkbox).toHaveClass("shrink-0");
+
+    // Ensure the descriptive text and inline <code> share a single direct <span> child
+    // rather than splitting into separate flex columns at narrow (375px) viewports.
+    const directChildren = Array.from(label!.children);
+    expect(directChildren).toHaveLength(2);
+    expect(directChildren[0]).toBe(checkbox);
+    const textWrapper = directChildren[1];
+    expect(textWrapper?.tagName).toBe("SPAN");
+    expect(textWrapper).toHaveClass("min-w-0");
+    expect(textWrapper).toHaveTextContent(
+      /Require caller-pinned public key \(reject embedded-only signatures as unknown_signing_key\)/,
+    );
+    expect(textWrapper?.querySelector("code")?.textContent).toBe("unknown_signing_key");
   });
 });

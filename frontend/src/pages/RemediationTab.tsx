@@ -11,10 +11,12 @@ import {
   verifyApprovalPackage,
   verifyDecisionReceipt,
   type ApiErrorInfo,
+  type ApprovalDecisionRecord,
   type ApprovalDecisionResponse,
   type ApprovalPackageResponse,
   type ApprovalSignatureVerificationResult,
   type DecisionOutcomeLiteral,
+  type DecisionReceiptSignature,
   type RemediationStatusResponse,
   type TargetEnvironment,
 } from "../api";
@@ -57,11 +59,15 @@ export function RemediationTab() {
     useState<ApprovalSignatureVerificationResult | null>(null);
   const [decisionVerification, setDecisionVerification] =
     useState<ApprovalSignatureVerificationResult | null>(null);
+  const [uploadedDecisionVerification, setUploadedDecisionVerification] =
+    useState<ApprovalSignatureVerificationResult | null>(null);
   const [isVerifyingPackage, setIsVerifyingPackage] = useState(false);
   const [isVerifyingDecision, setIsVerifyingDecision] = useState(false);
+  const [isVerifyingUploadedDecision, setIsVerifyingUploadedDecision] = useState(false);
   const [verificationError, setVerificationError] = useState<{
     message: string;
     code?: string;
+    status?: number | null;
   } | null>(null);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -75,6 +81,7 @@ export function RemediationTab() {
     setDecisionError(null);
     setPackageVerification(null);
     setDecisionVerification(null);
+    setUploadedDecisionVerification(null);
     setVerificationError(null);
     setTargetEnvironment("unspecified");
     setTtlMinutes(60);
@@ -137,6 +144,7 @@ export function RemediationTab() {
     setVerificationError(null);
     setPackageVerification(null);
     setDecisionVerification(null);
+    setUploadedDecisionVerification(null);
     setDecisions([]);
     try {
       const res = await generateApprovalPackage({
@@ -253,7 +261,7 @@ export function RemediationTab() {
         setPackageVerification(res.data);
       } catch (error) {
         const info = toApiErrorInfo(error);
-        setVerificationError({ message: info.message, code: info.code });
+        setVerificationError({ message: info.message, code: info.code, status: info.status });
       } finally {
         setIsVerifyingPackage(false);
       }
@@ -283,12 +291,46 @@ export function RemediationTab() {
         setDecisionVerification(res.data);
       } catch (error) {
         const info = toApiErrorInfo(error);
-        setVerificationError({ message: info.message, code: info.code });
+        setVerificationError({ message: info.message, code: info.code, status: info.status });
       } finally {
         setIsVerifyingDecision(false);
       }
     },
     [pkgResponse, latestDecision, isVerifyingDecision],
+  );
+
+  const handleVerifyUploadedDecision = useCallback(
+    async (opts: {
+      decision: ApprovalDecisionRecord;
+      signature: DecisionReceiptSignature | null;
+      trustedPublicKeyB64: string;
+      requirePinnedKey: boolean;
+    }) => {
+      if (!pkgResponse || isVerifyingUploadedDecision) {
+        return;
+      }
+      setIsVerifyingUploadedDecision(true);
+      setVerificationError(null);
+      setUploadedDecisionVerification(null);
+      try {
+        const res = await verifyDecisionReceipt({
+          package: pkgResponse.package,
+          decision: opts.decision,
+          signature: opts.signature,
+          ...(opts.trustedPublicKeyB64
+            ? { trusted_public_key_b64: opts.trustedPublicKeyB64 }
+            : {}),
+          require_pinned_key: opts.requirePinnedKey,
+        });
+        setUploadedDecisionVerification(res.data);
+      } catch (error) {
+        const info = toApiErrorInfo(error);
+        setVerificationError({ message: info.message, code: info.code, status: info.status });
+      } finally {
+        setIsVerifyingUploadedDecision(false);
+      }
+    },
+    [pkgResponse, isVerifyingUploadedDecision],
   );
 
   if (runState.status !== "completed") {
@@ -496,11 +538,15 @@ export function RemediationTab() {
             serverPublicKeyB64={statusInfo?.signing_public_key_b64 ?? null}
             packageVerification={packageVerification}
             decisionVerification={decisionVerification}
+            uploadedDecisionVerification={uploadedDecisionVerification}
             isVerifyingPackage={isVerifyingPackage}
             isVerifyingDecision={isVerifyingDecision}
+            isVerifyingUploadedDecision={isVerifyingUploadedDecision}
             verificationError={verificationError}
             onVerifyPackage={(opts) => void handleVerifyPackage(opts)}
             onVerifyDecision={(opts) => void handleVerifyDecision(opts)}
+            onVerifyUploadedDecision={(opts) => void handleVerifyUploadedDecision(opts)}
+            onClearUploadedDecisionVerification={() => setUploadedDecisionVerification(null)}
           />
 
           <MarkdownReportViewer
