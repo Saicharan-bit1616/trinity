@@ -18,7 +18,7 @@
 </p>
 <p>
   <img src="https://img.shields.io/badge/backend-177%20tests%20passed-211f1b?style=flat-square&labelColor=5c5850&color=3f6b4b" alt="177 Backend Tests Passed" />
-  <img src="https://img.shields.io/badge/frontend-106%20tests%20passed-211f1b?style=flat-square&labelColor=5c5850&color=3f6b4b" alt="106 Frontend Tests Passed" />
+  <img src="https://img.shields.io/badge/frontend-109%20tests%20passed-211f1b?style=flat-square&labelColor=5c5850&color=3f6b4b" alt="109 Frontend Tests Passed" />
   <img src="https://img.shields.io/badge/engine-deterministic%20(no%20LLM)-211f1b?style=flat-square&labelColor=5c5850&color=963f22" alt="Deterministic Engine" />
   <img src="https://img.shields.io/badge/attestation-Ed25519-211f1b?style=flat-square&labelColor=5c5850&color=b44e2b" alt="Ed25519 Attestation" />
 </p>
@@ -42,11 +42,11 @@
 
 ## Live Demo
 
-**Hosted deployment (Vercel Preview):** [https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi](https://trinity-rouge-six.vercel.app/?_vercel_share=eMvoSHiLHN7PRMKmVvXw1EylDTftuwAi)
+**Hosted deployment (Vercel Preview):** [https://trinity-68v99gi9z-teamhydera.vercel.app/](https://trinity-68v99gi9z-teamhydera.vercel.app/)
 
 Open the live demo to explore TRACEFORGE's incident investigation workflow.
 
-> **Deployment scope:** The link above is a **hosted single-origin Vercel deployment** running the React/Vite frontend and FastAPI + `trinity` investigation backend with all **seven reproducible offline incident bundles**. It does **not** connect to a local Prometheus instance (`GET /api/live/status` honestly reports `offline` with `fallback: "offline_bundles"`). To run live Prometheus scraping with controlled fault injection, follow [Local Prometheus Live Demo](#local-prometheus-live-demo). Level 2 remediation approval (`0918438`) is implemented on branch `vercel-preview` and has not yet been redeployed to the hosted preview URL.
+> **Deployment scope:** The link above is a **hosted single-origin Vercel deployment** running the React/Vite frontend and FastAPI + `trinity` investigation backend with all **seven reproducible offline incident bundles**. It does **not** connect to a local Prometheus instance (`GET /api/live/status` honestly reports `offline` with `fallback: "offline_bundles"`). To run live Prometheus scraping with controlled fault injection, follow [Local Prometheus Live Demo](#local-prometheus-live-demo). Level 2 remediation approval is implemented and included in the hosted deployment built from commit `2144d65` on branch `vercel-preview`.
 
 ---
 
@@ -442,13 +442,13 @@ npm --prefix frontend run test
 npm --prefix frontend run build
 ```
 
-Verified on branch `vercel-preview` (`0918438`):
+Verified on branch `vercel-preview` (latest frontend polish `2144d65`):
 - `uv lock --check`: `Resolved 33 packages in 6ms`
 - `.venv/bin/pytest -q`: **`177 passed, 1 warning in 4.57s`** (`StarletteDeprecationWarning`)
 - `.venv/bin/ruff check` *(13 Level 2 & signing files)*: **`All checks passed!`**
 - `.venv/bin/mypy` *(13 Level 2 & signing files)*: **`Success: no issues found in 13 source files`**
 - `npm --prefix frontend run typecheck` & `lint`: **passed** (exit code `0`)
-- `npm --prefix frontend run test`: **`18 passed (18)` files, `106 passed (106)` tests**
+- `npm --prefix frontend run test`: **`18 passed (18)` files, `109 passed (109)` tests**
 - `npm --prefix frontend run build`: **`✓ built in 3.64s`**
 - Live API E2E audit (`uvicorn :8000` signed + `:8001` unsigned + Vite proxy `:5173`): **`13/13` checks passed** (all 7 Level 1 scenarios, evidence grounding, signature verification matrix, all 3 human decisions, ineligible/expired gates, `503` unsigned fail-closed, untrusted client outcomes, read-only snapshot across all 38 bundle files).
 - Headless Chromium CDP verification (`375px`, `768px`, `1366px`, `1920px`): zero horizontal overflow, zero console/page/network errors, 3 chained decisions, pinned & embedded verification, and 4 real downloads verified secret-free.
@@ -464,7 +464,7 @@ Verified on branch `vercel-preview` (`0918438`):
 - **Self-asserted reviewer identity:** No SSO/OIDC/RBAC backend exists; all decision receipts record `approver_identity_trust: "self_asserted_demo_actor"` and `reviewer_identity_authenticated: false`.
 - **Stateless approval storage:** No database backs the approval gate. Chained decision receipts verify linkage within a supplied bundle, but global single-decision enforcement across sessions is not provided (`single_decision_enforced: false`).
 - **Untrusted client-supplied outcomes:** Packages built via `POST /api/remediation/packages/from-outcome` are always marked `unverified_client_supplied`.
-- **Hosted deployment scope:** The current Vercel preview URL serves the 7 portable offline bundles and does not connect to a local Prometheus server; Level 2 (`0918438`) is committed on `vercel-preview` and not yet redeployed there.
+- **Hosted deployment scope:** The current Vercel preview URL serves the 7 portable offline bundles and does not connect to a local Prometheus server; Level 2 is included in the hosted deployment built from `2144d65` on `vercel-preview`.
 - **Heuristic scores:** Confidence scores (`[0.05, 0.92]`) and risk scores (`[0.05, 0.95]`) are deterministic evidentiary/risk rankings, not statistically calibrated probabilities.
 - **Signer key trust:** Ed25519 verification proves integrity under the signing key; embedded public keys alone do not authenticate signer identity without out-of-band key pinning. Level 1 generates ephemeral per-process keys unless `TRINITY_SIGNING_PRIVATE_KEY_B64` is set; Level 2 refuses to silently generate production signing identities and operates in explicit unsigned mode (`missing_signature`, HTTP `503` on `/sign`) unless `TRINITY_APPROVAL_SIGNING_PRIVATE_KEY_B64` is configured.
 - **Rolling Prometheus window:** Injecting `unknown_anomaly` shortly after `auth_spike` within a short `lookback_minutes` window still includes prior `401` counter increases in Prometheus queries (diagnosis still honestly returns `insufficient_evidence` when evidence conflicts).
